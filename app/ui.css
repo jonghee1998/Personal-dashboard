@@ -161,6 +161,10 @@ html:has(.shell.uiV2),body:has(.shell.uiV2){background:#FFFFFF;color:var(--ui-te
 .shell.uiTheme .financeSubItems li>strong{flex-shrink:0}
 .shell.uiTheme .financeAggregateNote{margin:0 0 10px;color:var(--ui-sub);font-size:11px}
 .shell.uiTheme .financeSettlements .check{display:grid;place-items:center;padding:0;border:1px solid var(--ui-border);border-radius:var(--ui-r-btn)}
+.shell.uiTheme .categoryCycleTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.shell.uiTheme .categoryCycleTitle h2{margin:0}
+.shell.uiTheme .categoryCycleSelect{max-width:58%;padding:6px 8px;border:1px solid var(--ui-border);border-radius:var(--ui-r-btn);background:#fff;color:var(--ui-accent-dark);font:inherit;font-size:12px}
+.shell.uiTheme .categoryCycleSelect:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}
 .shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal{background:var(--ui-accent);border:1px solid var(--ui-accent-dark);border-radius:var(--ui-r-box);box-shadow:none}
 .shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal strong{color:#FFFFFF}
 .shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal small,.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal .eyebrow{color:rgba(255,255,255,.82)}

@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {ChevronDown,Search} from 'lucide-react';
-import {cycleAmountLabel,cycleGroups,detailRows,installmentLabel,isAggregateWithoutDetail,koreanDate,memoSearch} from '@/lib/finance-view';
+import {categoryGroups,cycleAmountLabel,cycleGroups,detailRows,installmentLabel,isAggregateWithoutDetail,koreanDate,memoSearch} from '@/lib/finance-view';
 import {paymentTime} from '@/lib/transaction-time';
 import type {MemoEditorProps,MemoPlace} from './finance-tab';
 import type {Item} from './use-dashboard-data';
@@ -107,16 +107,12 @@ export default function FinanceActivity({transactions,cycles,editor,query,setQue
  const [toggledCycles,setToggledCycles]=useState<string[]>([]);
  const [moreCycles,setMoreCycles]=useState<string[]>([]);
  const result=memoSearch(transactions,query);
- const groups=new Map<string,{items:Item[];total:number;count:number}>();
- for(const item of transactions){
-   const category=item.category?.trim()||'기타';
-   const group=groups.get(category)??{items:[],total:0,count:0};
-   group.items.push(item);
-   group.total+=item.amount??0;
-   group.count+=detailRows(item).length||1;
-   groups.set(category,group);
- }
- const categories=[...groups].sort((a,b)=>b[1].total-a[1].total||a[0].localeCompare(b[0],'ko'));
+ // 카테고리별 지출은 결제월 하나(기본: 이번 결제월) 범위만 — 월별 지출과 같은 결제월 묶음을 쓴다.
+ const [categoryCycleKey,setCategoryCycleKey]=useState<string|null>(null);
+ const categoryCycle=cycles.find(group=>group.label===categoryCycleKey)??cycles[0];
+ // 날짜 없는 거래는 어느 결제월에도 속하지 않으므로 이번 결제월 보기에만 함께 보여 준다(숨기지 않음).
+ const undated=categoryCycle?.live?transactions.filter(item=>!item.event_date):[];
+ const categories=categoryGroups([...(categoryCycle?.items??[]),...undated]);
  const categoryTotal=categories.reduce((total,[,group])=>total+group.total,0);
  const maxCycle=Math.max(1,...cycles.map(group=>group.total??0));
 
@@ -154,7 +150,12 @@ export default function FinanceActivity({transactions,cycles,editor,query,setQue
    </section>
 
    <section className="panel financeCategories">
-     <h2>카테고리별 지출</h2>
+     <div className="sectionTitle categoryCycleTitle"><h2>카테고리별 지출</h2>
+       {categoryCycle&&<select className="categoryCycleSelect" aria-label="카테고리별 지출 결제월" value={categoryCycle.label}
+         onChange={event=>setCategoryCycleKey(event.target.value)}>
+         {cycles.map(group=><option key={group.label} value={group.label}>{group.label} · {group.range}</option>)}
+       </select>}
+     </div>
      {categories.map(([category,group])=>{
        const ratio=categoryTotal?group.total/categoryTotal:0;
        group.items.sort((a,b)=>(b.amount??-Infinity)-(a.amount??-Infinity)||(b.event_date??'').localeCompare(a.event_date??''));
@@ -164,7 +165,7 @@ export default function FinanceActivity({transactions,cycles,editor,query,setQue
          more={moreCategories.includes(category)} toggleMore={()=>toggleMoreCategory(category)}
          items={group.items} place="category" editor={editor}/>;
      })}
-     {!categories.length&&<p className="empty">지출 내역 없음</p>}
+     {!categories.length&&<p className="empty">{categoryCycle?.label??'이 결제월'} 지출 내역 없음</p>}
    </section>
  </>;
 }

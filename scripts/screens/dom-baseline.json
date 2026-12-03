@@ -2170,77 +2170,47 @@
       "className": "panel financeCategories",
       "children": [
        {
-        "tag": "h2",
-        "className": "",
-        "children": []
-       },
-       {
         "tag": "div",
-        "className": "financeExpenseGroup",
+        "className": "sectionTitle categoryCycleTitle",
         "children": [
          {
-          "tag": "button",
-          "className": "financeGroupToggle",
+          "tag": "h2",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "select",
+          "className": "categoryCycleSelect",
           "children": [
            {
-            "tag": "span",
-            "className": "financeGroupHeading",
-            "children": [
-             {
-              "tag": "span",
-              "className": "",
-              "children": [
-               {
-                "tag": "b",
-                "className": "",
-                "children": []
-               },
-               {
-                "tag": "small",
-                "className": "",
-                "children": []
-               }
-              ]
-             },
-             {
-              "tag": "span",
-              "className": "financeGroupAmount",
-              "children": [
-               {
-                "tag": "b",
-                "className": "",
-                "children": []
-               },
-               {
-                "tag": "small",
-                "className": "",
-                "children": []
-               }
-              ]
-             },
-             {
-              "tag": "svg",
-              "className": "lucide lucide-chevron-down",
-              "children": [
-               {
-                "tag": "path",
-                "className": "",
-                "children": []
-               }
-              ]
-             }
-            ]
+            "tag": "option",
+            "className": "",
+            "children": []
            },
            {
-            "tag": "span",
-            "className": "financeGroupTrack",
-            "children": [
-             {
-              "tag": "span",
-              "className": "",
-              "children": []
-             }
-            ]
+            "tag": "option",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "option",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "option",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "option",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "option",
+            "className": "",
+            "children": []
            }
           ]
          }
