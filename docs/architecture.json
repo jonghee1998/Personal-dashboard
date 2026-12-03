@@ -11,7 +11,7 @@
           "type": "diagram",
           "width": 300,
           "height": 222,
-          "label": "목표 구조: GitHub·AI 팀은 코드만 다루고 개발계·개발 DB(가짜 데이터)에서 테스트, 운영계·운영 DB(실데이터)는 피클AI·내 폰만 사용",
+          "label": "목표 구조: GitHub·AI 팀은 코드만 다루고 개발계·개발 DB(가짜 데이터)에서 테스트, 운영계(main 반영 즉시 배포)·운영 DB(실데이터)는 피클AI·내 폰만 사용",
           "boxes": [
             {
               "x": 4,
@@ -94,7 +94,7 @@
               "h": 44,
               "lines": [
                 "Vercel 운영계",
-                "반영 10개마다"
+                "main 반영 즉시"
               ],
               "tone": "plain"
             },
@@ -254,7 +254,7 @@
         {
           "type": "text",
           "lines": [
-            "피클AI 수집기가 매일 07:00 에 모은 카드·뉴스·포인트 데이터를 07:20 에 POST /api/ingest 로 보낸다.",
+            "피클AI 수집기가 매일 07:00 에 포인트·뉴스를 모으고, 07:20 에 카드 거래·포인트·뉴스를 POST /api/ingest 로 보낸다.",
             "서버가 검증한 뒤 Supabase 의 dashboard_items 테이블 한 곳에 저장한다.",
             "나는 폰 브라우저로 로그인해 Vercel 에 배포된 이 대시보드에서 본다.",
             "화면은 60초마다 GET /api/dashboard 를 다시 읽어 갱신한다."
@@ -614,7 +614,7 @@
     {
       "no": "07",
       "kicker": "API",
-      "title": "API 4개: 수집기 2개, 화면 2개",
+      "title": "API 3개: 수집기 1개, 화면 2개",
       "blocks": [
         {
           "type": "table",
