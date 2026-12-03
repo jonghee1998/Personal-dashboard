@@ -46,12 +46,12 @@ export const targetRows:readonly TargetRow[]=[
 ];
 
 /** 00 수집 일정: 데이터별 수집·반영 시각(피클AI 일정, docs/INGEST_V2.md ⑧). 판정 기준은 SYNC_SCHEDULE 과 같다. */
-export const scheduleHead=['데이터','수집 (피클AI)','대시보드 반영','지연 판정'] as const;
-export const scheduleRows:readonly (readonly [string,string,string,string])[]=[
- ['카드 거래','전날 22:00',`매일 ${SYNC_SCHEDULE.send}`,`${SYNC_SCHEDULE.deadline} 기준`],
- ['포인트','매일 07:00',`매일 ${SYNC_SCHEDULE.send}`,`${SYNC_SCHEDULE.deadline} 기준`],
- ['혜택','매일 07:00',`매일 ${SYNC_SCHEDULE.send}`,'판정 안 함'],
- ['뉴스','매일 07:00',`매일 ${SYNC_SCHEDULE.send}`,`${SYNC_SCHEDULE.deadline} 기준`]
+export const scheduleHead=['데이터','수집 (피클AI)','대시보드 반영'] as const;
+export const scheduleRows:readonly (readonly [string,string,string])[]=[
+ ['카드 거래','전날 22:00',`매일 ${SYNC_SCHEDULE.send}`],
+ ['포인트','매일 07:00',`매일 ${SYNC_SCHEDULE.send}`],
+ ['혜택','매일 07:00',`매일 ${SYNC_SCHEDULE.send}`],
+ ['뉴스','매일 07:00',`매일 ${SYNC_SCHEDULE.send}`]
 ];
 
 export const summaryLines=[
