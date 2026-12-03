@@ -254,7 +254,7 @@
         {
           "type": "text",
           "lines": [
-            "피클AI 수집기가 카드·뉴스·혜택·일정 데이터를 POST /api/ingest 로 보낸다.",
+            "피클AI 수집기가 매일 07:00 에 모은 카드·뉴스·포인트 데이터를 07:20 에 POST /api/ingest 로 보낸다.",
             "서버가 검증한 뒤 Supabase 의 dashboard_items 테이블 한 곳에 저장한다.",
             "나는 폰 브라우저로 로그인해 Vercel 에 배포된 이 대시보드에서 본다.",
             "화면은 60초마다 GET /api/dashboard 를 다시 읽어 갱신한다."

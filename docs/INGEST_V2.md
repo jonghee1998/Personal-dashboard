@@ -260,3 +260,10 @@
 - 빌드된 앱 검사 `scripts/screens/api-ingest.mjs` 의 (f)·(g)·(h) 가 최초 전송·동일 재전송·같은 실행 키 다른 본문을 가짜 데이터로 확인한다.
 - 같은 검사의 (i) 는 같은 실행 키가 옛 `/api/sync-runs` 별도 보고(`commit_source` 'report', 12단계에서 제거)로 먼저 기록돼 있으면 `409 RUN_ID_CONFLICT` 가 되는지(선점 409, (2)), (j) 는 실패 보고(`run.status` 'failed'·`items []`)가 200·`upserted` 0 이고 항목 없이 실행 기록만 commit 되는지((3) ⓑ)를 가짜 데이터로 확인한다.
 - 이 절의 필수 내용은 `tests/ingest-v2-cutover-doc.test.mjs` 가 확인한다.
+
+## ⑧ 전송 일정과 '지연' 표시
+
+- 피클AI는 매일 **07:00(서울)** 에 포인트(삼성카드·네이버페이)와 뉴스를 수집하고, **07:20** 에 카드 거래·포인트·뉴스를 이 대시보드로 보낸다(dataset 마다 실행 1건, `run.source_as_of` 는 실제 수집 시각).
+- 화면의 원본 상태(`lib/dashboard-freshness.ts` `SYNC_SCHEDULE`·`sourceHealth`): **08:00 전**에는 어제 원본까지 정상, **08:00 이후**에는 오늘 원본이 있어야 정상이다. 그 밖에는 '아침 07:20 동기화 미도착 · 마지막 저장값 유지'로 표시한다. 수집 실패·부분 실패는 시각과 상관없이 '최근 수집 실패/불완전'이다.
+- 일정을 바꾸면 이 절, `SYNC_SCHEDULE`, 그 테스트(`tests/dashboard-freshness.test.mjs`), `docs/architecture.json` 02 요약, `docs/PM_HANDOFF.md`를 함께 고친다. 피클AI 쪽 일정 변경은 사람이 피클에게 전달한다(이 저장소 밖).
+

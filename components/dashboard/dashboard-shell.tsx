@@ -53,7 +53,7 @@ export default function DashboardShell(){
  const updateLabel=(key:string)=>updateTime(key)??(loading?'조회 중':'미등록');
  const sourceLabel=(key:string)=>dashboardTimestamp(sourceUpdates[key])??(loading?'조회 중':'미확인');
  const sourceAlerts=monitoredSources.filter(spec=>hasSnapshot&&(tab==='home'&&['transactions','news'].includes(spec.key)||tab==='finance'&&spec.key==='transactions'||tab==='benefits'&&['samsungPoints','naverPoints'].includes(spec.key)||tab==='news'&&spec.key==='news')&&syncHealth[spec.key]?.state!=='current');
- const healthText=(key:string)=>{const h=syncHealth[key];return h?.state==='failed'?'최근 수집 실패/불완전 · 기존 저장값 유지':h?.state==='delayed'?'오늘 원본 확인 지연 · 마지막 저장값 유지':'원본 확인 시각 미확인';};
+ const healthText=(key:string)=>{const h=syncHealth[key];return h?.state==='failed'?'최근 수집 실패/불완전 · 기존 저장값 유지':h?.state==='delayed'?'아침 07:20 동기화 미도착 · 마지막 저장값 유지':'원본 확인 시각 미확인';};
  const transactions=useMemo(()=>items.filter(x=>x.kind==='transaction'),[items]);
  // 성공하면 입력을 비우고 폼을 닫는다. 실패하면 입력을 남긴다(오류는 훅이 보인다).
  const addTask=async()=>{if(await addTaskTitle(taskDraft)){setTaskDraft('');setTaskFormOpen(false);}};
