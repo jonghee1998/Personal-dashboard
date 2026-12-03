@@ -265,5 +265,5 @@
 
 - 피클AI는 매일 **07:00(서울)** 에 포인트(삼성카드·네이버페이)와 뉴스를 수집하고, **07:20** 에 카드 거래·포인트·뉴스를 이 대시보드로 보낸다(dataset 마다 실행 1건, `run.source_as_of` 는 실제 수집 시각).
 - 화면의 원본 상태(`lib/dashboard-freshness.ts` `SYNC_SCHEDULE`·`sourceHealth`): **08:00 전**에는 어제 원본까지 정상, **08:00 이후**에는 오늘 원본이 있어야 정상이다. 그 밖에는 '아침 07:20 동기화 미도착 · 마지막 저장값 유지'로 표시한다. 수집 실패·부분 실패는 시각과 상관없이 '최근 수집 실패/불완전'이다.
-- 일정을 바꾸면 이 절, `SYNC_SCHEDULE`, 그 테스트(`tests/dashboard-freshness.test.mjs`), `docs/architecture.json` 02 요약, `docs/PM_HANDOFF.md`를 함께 고친다. 피클AI 쪽 일정 변경은 사람이 피클에게 전달한다(이 저장소 밖).
+- 일정을 바꾸면 이 절, `SYNC_SCHEDULE`(구조 탭 00 수집 일정 표가 이 값을 씀), 그 테스트, `docs/architecture.json` 00 수집 일정·02 요약(`tests/architecture-content.test.mjs`가 화면 표와 대조), `docs/PM_HANDOFF.md`를 함께 고친다. 피클AI 쪽 일정 변경은 사람이 피클에게 전달한다(이 저장소 밖).
 

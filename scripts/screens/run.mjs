@@ -228,7 +228,8 @@ async function checkArchitecture(page, label) {
       if (!sec || !sec.textContent.includes(text)) out.pairs.push(`${head} 섹션에 '${text}' 없음`);
     }
     // 목표 구조 SVG: 상자 글자가 자기 rect 안, 서로 다른 상자 rect 끼리 겹치지 않음
-    const svg = sections[0]?.querySelector('svg[role="img"]');
+    const target = sections.find(s => s.querySelector('.archKicker')?.textContent.trim().endsWith('목표 구조'));
+    const svg = target?.querySelector('svg[role="img"]');
     const boxes = svg ? [...svg.querySelectorAll('g.archBox')] : [];
     if (!boxes.length) out.overlaps.push('목표 구조 SVG 상자 없음');
     const rects = boxes.map(g => {
@@ -253,7 +254,7 @@ async function checkArchitecture(page, label) {
     for (const el of document.querySelectorAll('main.archScreen .archTable, main.archScreen .archBody'))
       if (el.scrollWidth > el.clientWidth) out.clipped.push(`${el.className} ${el.scrollWidth}>${el.clientWidth}`);
     return out;
-  }, [['02 · 요약', '피클AI 수집기가 카드·뉴스·혜택·일정 데이터를'], ['07 · API', '/api/ingest']]);
+  }, [['00 · 수집 일정', '대시보드 반영'], ['02 · 요약', '피클AI 수집기가 매일 07:00 에'], ['07 · API', '/api/ingest']]);
   await shot(page, `tab-architecture-${page.viewportSize().width}.png`);
   const errs = [];
   if (missing.length) errs.push(`섹션 머리 누락: ${missing.join(',')}`);
