@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import {architectureSections,scheduleHead,scheduleRows,scheduleNote,targetDiagram,targetRows,summaryLines,vercelEnv,githubSecrets,flowSteps,screenRows,apiRows,safeguardRows,devLines} from '@/lib/architecture-content';
+import {architectureSections,scheduleHead,scheduleRows,targetDiagram,targetRows,summaryLines,vercelEnv,githubSecrets,flowSteps,screenRows,apiRows,safeguardRows,devLines} from '@/lib/architecture-content';
 
 // Static architecture overview. Reads no data, so it renders even while the dashboard is loading or failing.
 
@@ -117,7 +117,6 @@ export default function ArchitectureScreen(){
  return <main className="archScreen">
   <Section {...schedule}>
    <Table head={scheduleHead} rows={scheduleRows}/>
-   <p className="archNote">{scheduleNote}</p>
   </Section>
   <Section {...target}>
    <TargetDiagram/>
