@@ -161,10 +161,11 @@ html:has(.shell.uiV2),body:has(.shell.uiV2){background:#FFFFFF;color:var(--ui-te
 .shell.uiTheme .financeSubItems li>strong{flex-shrink:0}
 .shell.uiTheme .financeAggregateNote{margin:0 0 10px;color:var(--ui-sub);font-size:11px}
 .shell.uiTheme .financeSettlements .check{display:grid;place-items:center;padding:0;border:1px solid var(--ui-border);border-radius:var(--ui-r-btn)}
-.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal{background:#fff;border:1px solid var(--ui-border);border-radius:var(--ui-r-box);box-shadow:none}
-.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal strong,.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionPrice strong,
+.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal{background:var(--ui-accent);border:1px solid var(--ui-accent-dark);border-radius:var(--ui-r-box);box-shadow:none}
+.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal strong{color:#FFFFFF}
+.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal small,.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal .eyebrow{color:rgba(255,255,255,.82)}
+.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionPrice strong,
 .shell.uiTheme .aiSubscriptionPanel .subscriptionDateLine>strong,.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionIdentity>b{color:var(--ui-text)}
-.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal small,.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionTotal .eyebrow,
 .shell.uiTheme .aiSubscriptionPanel .subscriptionDateLine>span,.shell.uiTheme .aiSubscriptionPanel .aiSubscriptionPrice .subscriptionStopped{color:var(--ui-sub)}
 .shell.uiTheme .aiSubscriptionPanel .aiSubscriptionPrice .subscriptionActive{color:var(--ui-accent-dark)}
 .shell.uiTheme .aiSubscriptionPanel .aiSubscriptionRow{border-bottom-color:var(--ui-line)}
