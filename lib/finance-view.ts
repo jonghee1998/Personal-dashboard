@@ -271,3 +271,18 @@ export function chartPath(points: readonly {x: number; y: number}[], w: number, 
   }
   return path.join(' ');
 }
+
+/** 카테고리별 지출 묶음: 금액 큰 순, 같으면 이름순. 건수는 상세 행 수(없으면 1). 범위는 넘겨준 거래(보통 한 결제월)만. */
+export function categoryGroups<T extends FinanceTransaction & {category?: string | null}>(items: readonly T[]) {
+  const groups = new Map<string, {items: T[]; total: number; count: number}>();
+  for (const item of items) {
+    const category = item.category?.trim() || '기타';
+    const group = groups.get(category) ?? {items: [], total: 0, count: 0};
+    group.items.push(item);
+    group.total += item.amount ?? 0;
+    group.count += detailRows(item).length || 1;
+    groups.set(category, group);
+  }
+  return [...groups].sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0], 'ko'));
+}
+
