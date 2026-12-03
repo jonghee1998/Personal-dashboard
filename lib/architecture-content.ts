@@ -1,9 +1,11 @@
+import {SYNC_SCHEDULE} from './dashboard-freshness.ts';
 // Static text for the '구조' tab. Written from the code in app/api, lib, supabase,
 // .env.example and .github/workflows. No real data, URLs or key values: names only.
 
 export type ArchitectureSection={no:string;kicker:string;title:string};
 
 export const architectureSections=[
+ {no:'00',kicker:'수집 일정',title:'매일 07:00 수집, 07:20 대시보드 반영'},
  {no:'01',kicker:'목표 구조',title:'AI는 개발 쪽, 실데이터는 운영 쪽에만'},
  {no:'02',kicker:'요약',title:'수집기가 쓰고, 나는 폰으로 본다'},
  {no:'03',kicker:'아키텍처',title:'쓰기는 토큰, 읽기는 로그인 세션'},
@@ -43,8 +45,18 @@ export const targetRows:readonly TargetRow[]=[
  {area:'화면',now:'다섯 탭 · 셸·훅 분리',target:'다섯 탭 정리',phase:'완료'}
 ];
 
+/** 00 수집 일정: 데이터별 수집·반영 시각(피클AI 일정, docs/INGEST_V2.md ⑧). 판정 기준은 SYNC_SCHEDULE 과 같다. */
+export const scheduleHead=['데이터','수집 (피클AI)','대시보드 반영','지연 판정'] as const;
+export const scheduleRows:readonly (readonly [string,string,string,string])[]=[
+ ['카드 거래',`${SYNC_SCHEDULE.send} 전송 때`,`매일 ${SYNC_SCHEDULE.send}`,`${SYNC_SCHEDULE.deadline} 기준`],
+ ['포인트',`매일 ${SYNC_SCHEDULE.collect}`,`매일 ${SYNC_SCHEDULE.send}`,`${SYNC_SCHEDULE.deadline} 기준`],
+ ['뉴스',`매일 ${SYNC_SCHEDULE.collect}`,`매일 ${SYNC_SCHEDULE.send}`,`${SYNC_SCHEDULE.deadline} 기준`],
+ ['할 일·메모','화면에서 입력','바로 저장','없음']
+];
+export const scheduleNote=`포인트는 삼성카드·네이버페이, 뉴스는 아침 브리핑. ${SYNC_SCHEDULE.deadline} 전에는 어제 원본까지 정상, 이후에는 오늘 원본이 있어야 정상이다. 화면은 60초마다 다시 읽는다.`;
+
 export const summaryLines=[
- '피클AI 수집기가 카드·뉴스·혜택·일정 데이터를 POST /api/ingest 로 보낸다.',
+ '피클AI 수집기가 매일 07:00 에 모은 카드·뉴스·포인트 데이터를 07:20 에 POST /api/ingest 로 보낸다.',
  '서버가 검증한 뒤 Supabase 의 dashboard_items 테이블 한 곳에 저장한다.',
  '나는 폰 브라우저로 로그인해 Vercel 에 배포된 이 대시보드에서 본다.',
  '화면은 60초마다 GET /api/dashboard 를 다시 읽어 갱신한다.'

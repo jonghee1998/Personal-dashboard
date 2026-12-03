@@ -9,9 +9,9 @@ const root=new URL('..',import.meta.url).pathname;
 const routeFiles=(dir)=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?routeFiles(join(dir,e.name)):e.name==='route.ts'?[join(dir,e.name)]:[]);
 const apiPaths=()=>routeFiles(join(root,'app','api')).map(f=>'/'+relative(join(root,'app'),f).split(sep).slice(0,-1).join('/')).sort();
 
-test('sections 01-09 appear in order with the required categories',()=>{
- assert.deepEqual(architectureSections.map(s=>s.no),['01','02','03','04','05','06','07','08','09']);
- assert.deepEqual(architectureSections.map(s=>s.kicker),['목표 구조','요약','아키텍처','배포·비밀값','데이터 흐름','화면','API','안전장치','개발 방식']);
+test('sections 00-09 appear in order with the required categories',()=>{
+ assert.deepEqual(architectureSections.map(s=>s.no),['00','01','02','03','04','05','06','07','08','09']);
+ assert.deepEqual(architectureSections.map(s=>s.kicker),['수집 일정','목표 구조','요약','아키텍처','배포·비밀값','데이터 흐름','화면','API','안전장치','개발 방식']);
  for(const s of architectureSections)assert.ok(s.title.length>0&&s.title.length<=30,s.title);
 });
 
@@ -138,3 +138,17 @@ test('dashboard registers the architecture tab outside the data-loading branch',
  assert.match(src,/tab!=='architecture'&&<small className="pageUpdateTime"/);
  assert.match(src,/tab!=='architecture'&&<button type="button" className=\{"refreshButton"/);
 });
+
+test('00 수집 일정: 화면 표 = docs/architecture.json 00 표, 시각은 SYNC_SCHEDULE 에서',async()=>{
+ const {scheduleHead,scheduleRows,summaryLines}=content;
+ const {SYNC_SCHEDULE}=await import('../lib/dashboard-freshness.ts');
+ const doc=JSON.parse(readFileSync(join(root,'docs','architecture.json'),'utf8'));
+ assert.equal(doc.sections[0].no,'00');
+ assert.equal(doc.sections[0].title,architectureSections[0].title);
+ const table=doc.sections[0].blocks.find(b=>b.type==='table');
+ assert.deepEqual(table.head,[...scheduleHead]);
+ assert.deepEqual(table.rows,scheduleRows.map(r=>[...r]));
+ for(const r of scheduleRows.slice(0,3))assert.ok(r.join(' ').includes(SYNC_SCHEDULE.send));
+ assert.deepEqual(doc.sections[2].blocks[0].lines,[...summaryLines],'02 요약도 같은 문장');
+});
+
