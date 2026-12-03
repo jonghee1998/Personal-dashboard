@@ -65,7 +65,7 @@ _마지막 갱신: 2026-12-03 (Run #142 Step 1, 12단계 완료 반영·문서 �
 - 보안·공개 저장소: 실데이터·운영 주소·키 금지, 운영 DB 접근 금지.
 
 ## 다음 할 일
-1. 8단계(배포 분리): **완료(2026-11-25).** 운영 DB에 마이그레이션 4→5 적용·정의/권한 확인 통과, 백필 표 없음, BACKFILL_APPLY_ENABLED 없음, 운영 Vercel(private-dashboard 프로젝트)을 새 저장소 main 에 연결해 배포. 배포 후 확인 통과: 무로그인 / → 로그인, 탭 6개(구조 포함), 메모 저장, 피클AI v1 수집 200·upserted ≥ 1. check-env --compare 는 개발 Vercel 프로젝트가 없어 생략. 이제 main 반영이 곧 운영 배포다.
+1. 8단계(배포 분리): **완료(2026-11-25).** 운영 DB에 마이그레이션 4→5 적용·정의/권한 확인 통과(supabase/README.md·docs/DEPLOY.md 에 운영 적용 기록 반영), 백필 표 없음, BACKFILL_APPLY_ENABLED 없음, 운영 Vercel(private-dashboard 프로젝트)을 새 저장소 main 에 연결해 배포. 배포 후 확인 통과: 무로그인 / → 로그인, 탭 6개(구조 포함), 메모 저장, 피클AI v1 수집 200·upserted ≥ 1. check-env --compare 는 개발 Vercel 프로젝트가 없어 생략. 이제 main 반영이 곧 운영 배포다.
 2. 9단계(피클AI 전환): **완료(2026-11-25).** 피클AI가 v2 본문으로 전송(별도 /api/sync-runs 보고 끔), 첫 v2 수신(transactions) 200·idempotent false·upserted = 항목 수·run success 확인. 다른 dataset 의 첫 v2 는 2026-11-25 사용자의 전체 갱신으로 확인했다(transactions 외 모든 dataset 200·run success, 이어 transactions 도 200·run success). 서버의 v1·/api/sync-runs 는 12단계에서 제거했다(활성 dataset 모두 v2 확인 후).
 3. 10단계(옛 저장소 정리): **완료(2026-11-25).** 사용자가 private_dashboard 저장소를 삭제했다.
 4. 11단계(디자인): **완료(2026-11-25).** #104 로 화이트·블루 새 디자인을 반영했고, Run #119 에서 사양 대조표(`docs/DESIGN_V2.md`)로 통합 검수·보완, 옛 테마 CSS 정리(셸 className `shell uiV2 uiTheme`, demoBanner·orbit·marine·refined 등 삭제), 커밋별 화면 비교 도구(`npm run screens:ref`·`npm run screens:compare`·`node scripts/screens/verify-same.mjs`)를 만들었다. 옛 CSS 정리 전후 화면 비교 통과.
