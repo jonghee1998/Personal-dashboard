@@ -17,3 +17,17 @@
 - `SUPABASE_SERVICE_ROLE_KEY`는 서버 코드에서만 씁니다(클라이언트 컴포넌트·`NEXT_PUBLIC_` 금지). RLS 정책과 인증(`lib/supabase*.ts`, `app/login`, `app/api/*`의 인증 부분)은 지시에 명시된 경우에만 바꿉니다.
 - 화면 구성(홈·금융·뉴스·혜택·기록 탭)은 유지합니다. 디자인은 지시가 있으면 바꿀 수 있습니다. 데모 기능을 새로 늘리지 않습니다.
 - 운영 방식은 [docs/ORCH_MANUAL.md](docs/ORCH_MANUAL.md)를 따릅니다.
+- **PM 세션(사람과 대화하는 Claude)**은 무엇보다 먼저 [허브 매뉴얼 0장 '새 PM 세션 시작'](https://github.com/jonghee1998/ai-orchestrator/blob/main/docs/ORCH_MANUAL.md#0-새-pm-세션-시작-필수-조회) 필수 조회를 합니다.
+
+## 구조 변경 (모든 프로젝트 공통)
+
+- 구조·스택·인증·환경변수·AI 팀 연결·디자인·배포·운영 정책을 바꾸는 스텝은 지시에 적힌 영향 문서(`docs/architecture.json`·`docs/roadmap.json`·이 파일·`docs/ORCH_MANUAL.md`·디자인 문서·`docs/PM_HANDOFF.md`·테스트)도 함께 고칩니다. 규칙은 `docs/impact-map.json`과 [허브 매뉴얼 11장](https://github.com/jonghee1998/ai-orchestrator/blob/main/docs/ORCH_MANUAL.md#11-구조정책-변경은-하나의-작업).
+- 새 환경변수를 읽는 코드를 넣으면 `docs/ORCH_MANUAL.md`의 '이 저장소 설정' 표에 이름·위치·쓰는 곳을 더합니다(값은 쓰지 않음). CI의 `scripts/orch/doc-sync.mjs`가 확인합니다.
+- 정말 문서 영향이 없으면 그 커밋 메시지에 `Docs-Impact: none - 이유`를 남기고 SUMMARY에도 적습니다(면제는 그 커밋이 바꾼 파일에만 적용).
+
+## 디자인 스킬 Impeccable (허브와 같은 내용)
+
+1. 화면(UI) 스텝은 `.claude/skills/impeccable` 스킬을 따릅니다. 이 대시보드는 **Operate 모드**(훑어보기·일관성·모바일 우선)입니다.
+2. 기존 화면을 고치는 스텝은 refinement입니다. 스텝에 '새 디자인'이 없으면 기존 색·컴포넌트·문구를 유지합니다. 지금 기준 규격은 `docs/DESIGN_V2.md`(화이트·블루, Pretendard)입니다.
+3. `PRODUCT.md`·`DESIGN.md`가 아직 없습니다. 다음 화면 계획의 첫 스텝에서 Impeccable 형식으로 `docs/DESIGN_V2.md`와 코드(`app/globals.css`·`app/ui.css`)를 근거로 씁니다.
+4. 엔진 실행 환경에서는 스킬의 실행 파일(`scripts/impeccable`)을 돌리지 않고 "Launcher unavailable" 절차를 따릅니다. 문서와 코드가 다르면 코드가 기준이고 SUMMARY에 적습니다.

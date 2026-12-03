@@ -10,7 +10,8 @@ Personal Dashboard는 모바일 개인 대시보드(Next.js 15 + TypeScript + Su
 2. **보안 (차단)** — RLS 우회, service role 키의 클라이언트 노출(`NEXT_PUBLIC_`·'use client' 파일), `/api/ingest` 토큰 검증 누락·약화, 로그인 없이 개인 데이터를 돌려주는 API, 입력 검증(Zod) 누락.
 3. **CLAUDE.md 규칙** — 지시받은 스텝만 했는지, `.github/`·`scripts/orch/` 수정, 지시 없는 인증·DB 스키마 변경이 없는지.
 4. **버그** — 동작 오류, 경계값, 비동기·에러 처리 누락, 타입 우회, 중복 수신(upsert·external_id) 처리.
-5. **범위 밖 변경·테스트 누락** — 스텝과 상관없는 변경, 새 동작에 테스트 없음, `npm run typecheck`·`npm test`·`npm run build` 깨짐.
+5. **문서 정합성** — 구조·설정을 바꿨는데 영향 문서(`docs/impact-map.json`)나 '이 저장소 설정' 표가 안 바뀌었는지, `Docs-Impact: none` 이유가 타당한지.
+6. **범위 밖 변경·테스트 누락** — 스텝과 상관없는 변경, 새 동작에 테스트 없음, `npm run typecheck`·`npm test`·`npm run build` 깨짐.
 
 ## 먼저 볼 파일
 
