@@ -253,7 +253,7 @@ async function checkArchitecture(page, label) {
     for (const el of document.querySelectorAll('main.archScreen .archTable, main.archScreen .archBody'))
       if (el.scrollWidth > el.clientWidth) out.clipped.push(`${el.className} ${el.scrollWidth}>${el.clientWidth}`);
     return out;
-  }, [['02 · 요약', '피클AI 수집기가 카드·뉴스·혜택·일정 데이터를'], ['07 · API', '/api/ingest']]);
+  }, [['02 · 요약', '피클AI 수집기가 매일'], ['07 · API', '/api/ingest']]);
   await shot(page, `tab-architecture-${page.viewportSize().width}.png`);
   const errs = [];
   if (missing.length) errs.push(`섹션 머리 누락: ${missing.join(',')}`);
