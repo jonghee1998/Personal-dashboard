@@ -1,9 +1,10 @@
 // A failed read is not an empty successful snapshot. Never substitute synthetic zero values.
+// collect = 피클AI 수집 시각(서울), lagDays = 그 수집이 대시보드 반영일보다 며칠 앞서는지(카드 거래는 전날 밤 수집 → 1).
 export const monitoredSources=[
- {key:'transactions',dataset:'transactions',source:'samsungcard',label:'삼성카드 거래'},
- {key:'samsungPoints',dataset:'points',source:'samsungcard',label:'삼성카드 포인트'},
- {key:'naverPoints',dataset:'points',source:'naverpay',label:'네이버페이 포인트'},
- {key:'news',dataset:'news',source:'news_rss',label:'뉴스'}
+ {key:'transactions',dataset:'transactions',source:'samsungcard',label:'삼성카드 거래',collect:'22:00',lagDays:1},
+ {key:'samsungPoints',dataset:'points',source:'samsungcard',label:'삼성카드 포인트',collect:'07:00',lagDays:0},
+ {key:'naverPoints',dataset:'points',source:'naverpay',label:'네이버페이 포인트',collect:'07:00',lagDays:0},
+ {key:'news',dataset:'news',source:'news_rss',label:'뉴스',collect:'07:00',lagDays:0}
 ] as const;
 export type SyncHealth={state:'current'|'delayed'|'failed'|'unknown';last_source_at:string|null;last_attempt_at:string|null;last_status:string|null};
 type Attempt={status:string;received_at:string;source_as_of?:string|null};
@@ -14,26 +15,27 @@ export function seoulDay(value:string|Date):string|null{
  const part=(type:string)=>parts.find(p=>p.type===type)?.value??'';
  return part('year')+'-'+part('month')+'-'+part('day');
 }
-// 피클AI 일정(docs/INGEST_V2.md ⑧): 매일 07:00 수집 → 07:20 전송. 08:00(여유 40분)까지 오늘 원본이 오면 정상.
-// 08:00 전에는 어제 원본도 정상으로 본다 — 새벽·아침에 전날 데이터를 '지연'으로 띄우지 않는다.
-export const SYNC_SCHEDULE={collect:'07:00',send:'07:20',deadline:'08:00'} as const;
+// 피클AI 일정(docs/INGEST_V2.md ⑧): 데이터별 수집(monitoredSources.collect, 카드 거래는 전날 22:00) → 매일 07:20 일괄 반영.
+// 08:00(여유 40분)이 지나야 그날 반영분을 기대한다 — 그 전에는 전날 반영분도 정상으로 본다.
+export const SYNC_SCHEDULE={send:'07:20',deadline:'08:00'} as const;
 function seoulMinutes(date:Date){
  const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
  const n=(t:string)=>Number(p.find(x=>x.type===t)?.value??0);
  return n('hour')*60+n('minute');
 }
-/** 지금 화면에 있어야 할 원본의 서울 날짜: 08:00 전이면 어제, 이후면 오늘. */
-export function expectedSourceDay(now=new Date()):string{
+/** 지금 화면에 있어야 할 원본의 서울 날짜: 08:00 전이면 어제 반영분, 이후면 오늘 반영분. lagDays 만큼 더 앞(전날 밤 수집 등). */
+export function expectedSourceDay(now=new Date(),lagDays=0):string{
  const [h,m]=SYNC_SCHEDULE.deadline.split(':').map(Number);
- return seoulDay(seoulMinutes(now)<h*60+m?new Date(now.valueOf()-86400000):now)!;
+ const back=(seoulMinutes(now)<h*60+m?1:0)+lagDays;
+ return seoulDay(new Date(now.valueOf()-back*86400000))!;
 }
-export function sourceHealth(lastSource:unknown,attempt:Attempt|null,now=new Date()):SyncHealth{
+export function sourceHealth(lastSource:unknown,attempt:Attempt|null,now=new Date(),lagDays=0):SyncHealth{
  const source=validTime(lastSource)&&Date.parse(lastSource)<=now.valueOf()+300000?lastSource:null;
  const lastAttempt=validTime(attempt?.received_at)?attempt.received_at:null;
  const status=attempt?.status??null;
  // A failed/partial attempt is not a publication. Preserve existing source timestamp.
  const failed=!!lastAttempt&&['failed','partial','quarantined'].includes(status??'');
- const state=failed?'failed':!source?'unknown':seoulDay(source)!>=expectedSourceDay(now)?'current':'delayed';
+ const state=failed?'failed':!source?'unknown':seoulDay(source)!>=expectedSourceDay(now,lagDays)?'current':'delayed';
  return {state,last_source_at:source,last_attempt_at:lastAttempt,last_status:status};
 }
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);

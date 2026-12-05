@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  amountTier, billingCycle, chartPath, cycleAmountLabel, cycleGroups, cycleSummary, dayRows, dayTotals,
+  amountTier, billingCycle, categoryGroups, chartPath, cycleAmountLabel, cycleGroups, cycleSummary, dayRows, dayTotals,
   detailRows, installmentInfo, installmentLabel, isAggregateWithoutDetail, manwon, memoSearch,
 } from '../lib/finance-view.ts';
 
@@ -190,3 +190,18 @@ test('차트 경로는 증가하는 x와 영역 안의 y를 사용', () => {
     if (i > 0) assert.ok(values[i] > values[i - 2]);
   }
 });
+
+test('categoryGroups: 넘긴 결제월 거래만 카테고리로 묶고 큰 금액 순', () => {
+  const cycles = cycleGroups([
+    {...tx('2026-11-12', 30000), category: '식비'},
+    {...tx('2026-11-20', 10000), category: '교통'},
+    {...tx('2026-11-21', 5000), category: '식비'},
+    {...tx('2026-10-20', 99000), category: '여행'},
+  ], '2026-11-25', '2026-11-25', 2);
+  assert.equal(cycles[0].label, '12월 결제');
+  const live = categoryGroups(cycles[0].items);
+  assert.deepEqual(live.map(([c, g]) => [c, g.total, g.count]), [['식비', 35000, 2], ['교통', 10000, 1]], '지난 결제월(여행) 제외');
+  assert.deepEqual(categoryGroups([{...tx('2026-11-12', 1000), category: ' '}]).map(([c]) => c), ['기타']);
+  assert.deepEqual(categoryGroups([]), []);
+});
+

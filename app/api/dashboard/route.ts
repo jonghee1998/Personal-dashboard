@@ -49,7 +49,7 @@ export async function GET(){
    const lastSource=latestSourceTime(matching);
    // Audit read failure must not blank otherwise valid published dashboard values.
    try{const {data,error}=await db.from('dashboard_sync_runs').select('status,received_at,source_as_of').eq('user_id',user.id).eq('dataset',spec.dataset).eq('source_system',spec.source).order('received_at',{ascending:false}).limit(1);
-   return [spec.key,sourceHealth(lastSource,error?null:data?.[0]??null)];}catch{return [spec.key,sourceHealth(lastSource,null)];}
+   return [spec.key,sourceHealth(lastSource,error?null:data?.[0]??null,new Date(),spec.lagDays)];}catch{return [spec.key,sourceHealth(lastSource,null,new Date(),spec.lagDays)];}
  })));
  return NextResponse.json({items,syncHealth,sourceUpdates:{home:source('transactions','tasks','news'),finance:source('transactions','settlements','subscriptions'),news:source('news'),benefits:source('points','applications'),journal:source('events','tasks','news','points'),subscriptions:source('subscriptions'),points:source('points'),applications:source('applications')},updates:{
    home:newest(stamp(transactions),stamp(task),stamp(news)),

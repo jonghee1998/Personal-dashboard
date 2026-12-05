@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import {architectureSections,targetDiagram,targetRows,summaryLines,vercelEnv,githubSecrets,flowSteps,screenRows,apiRows,safeguardRows,devLines} from '@/lib/architecture-content';
+import {architectureSections,scheduleHead,scheduleRows,targetDiagram,targetRows,summaryLines,vercelEnv,githubSecrets,flowSteps,screenRows,apiRows,safeguardRows,devLines} from '@/lib/architecture-content';
 
 // Static architecture overview. Reads no data, so it renders even while the dashboard is loading or failing.
 
@@ -112,9 +112,12 @@ const Lines=({lines}:{lines:readonly string[]})=><div className="archLines">{lin
 const Tag=({children}:{children:ReactNode})=><span className="archTag">{children}</span>;
 
 export default function ArchitectureScreen(){
- // Section 01 is the target structure; s1..s8 keep their original content and show as 02..09.
- const [target,s1,s2,s3,s4,s5,s6,s7,s8]=architectureSections;
+ // 00 is the collection schedule, 01 the target structure; s1..s8 keep their original content and show as 02..09.
+ const [schedule,target,s1,s2,s3,s4,s5,s6,s7,s8]=architectureSections;
  return <main className="archScreen">
+  <Section {...schedule}>
+   <Table head={scheduleHead} rows={scheduleRows}/>
+  </Section>
   <Section {...target}>
    <TargetDiagram/>
    <Table className="archTargetTable" head={['영역','지금','목표','단계']} rows={targetRows.map(r=>[r.area,r.now,r.target,r.phase])}/>

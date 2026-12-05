@@ -10,9 +10,9 @@ const root=new URL('..',import.meta.url).pathname;
 const routeFiles=(dir)=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?routeFiles(join(dir,e.name)):e.name==='route.ts'?[join(dir,e.name)]:[]);
 const apiPaths=()=>routeFiles(join(root,'app','api')).map(f=>'/'+relative(join(root,'app'),f).split(sep).slice(0,-1).join('/')).sort();
 
-test('sections 01-09 appear in order with the required categories',()=>{
- assert.deepEqual(architectureSections.map(s=>s.no),['01','02','03','04','05','06','07','08','09']);
- assert.deepEqual(architectureSections.map(s=>s.kicker),['목표 구조','요약','아키텍처','배포·비밀값','데이터 흐름','화면','API','안전장치','개발 방식']);
+test('sections 00-09 appear in order with the required categories',()=>{
+ assert.deepEqual(architectureSections.map(s=>s.no),['00','01','02','03','04','05','06','07','08','09']);
+ assert.deepEqual(architectureSections.map(s=>s.kicker),['수집 일정','목표 구조','요약','아키텍처','배포·비밀값','데이터 흐름','화면','API','안전장치','개발 방식']);
  for(const s of architectureSections)assert.ok(s.title.length>0&&s.title.length<=30,s.title);
 });
 
@@ -140,29 +140,11 @@ test('dashboard registers the architecture tab outside the data-loading branch',
  assert.match(src,/tab!=='architecture'&&<button type="button" className=\{"refreshButton"/);
 });
 
-// Step 2 (run #142): 요약·도식·API 제목을 현재 운영 기준(07:00 수집·07:20 전송, main 반영 즉시 배포, API 3개)으로 고정.
+// Step 2 (run #142): API 제목·도식을 현재 운영 기준(main 반영 즉시 배포, API 3개)으로 고정.
+// 요약 문장 고정은 아래 '00 수집 일정' 테스트(main, 2026-12-03 일정 변경)가 맡는다.
 const archDoc=()=>JSON.parse(readFileSync(join(root,'docs','architecture.json'),'utf8'));
 const docSection=(no)=>archDoc().sections.find(s=>s.no===no);
-const docSummaryFirst=()=>docSection('02').blocks.find(b=>b.type==='text').lines[0];
 const docDiagram=()=>docSection('01').blocks.find(b=>b.type==='diagram');
-
-test('(a) summary first line uses SYNC_SCHEDULE and matches docs/architecture.json 02',()=>{
- const s=summaryLines[0];
- assert.ok(s.includes(SYNC_SCHEDULE.collect),s);
- assert.ok(s.includes(SYNC_SCHEDULE.send),s);
- assert.equal(docSummaryFirst(),s);
-});
-
-test('(b) summary first line: collect before send, collect = 포인트·뉴스, send = 카드·포인트·뉴스',()=>{
- for(const s of [summaryLines[0],docSummaryFirst()]){
-  const i=s.indexOf(SYNC_SCHEDULE.collect),j=s.indexOf(SYNC_SCHEDULE.send);
-  assert.ok(i>=0&&j>=0&&i<j,s);
-  const collect=s.slice(i,j),send=s.slice(j);
-  assert.ok(collect.includes('포인트')&&collect.includes('뉴스'),collect);
-  assert.ok(!collect.includes('카드'),collect);
-  for(const w of ['카드','포인트','뉴스'])assert.ok(send.includes(w),`${w} missing in ${send}`);
- }
-});
 
 test('(c) API section title counts match apiRows and docs/architecture.json',()=>{
  const api=architectureSections.find(s=>s.kicker==='API');
@@ -192,3 +174,16 @@ test('(f) no stale 10개마다 / API 4개 wording',()=>{
   assert.ok(!t.includes('API 4개'));
  }
 });
+test('00 수집 일정: 화면 표 = docs/architecture.json 00 표, 시각은 SYNC_SCHEDULE 에서',async()=>{
+ const {scheduleHead,scheduleRows,summaryLines}=content;
+ const {SYNC_SCHEDULE}=await import('../lib/dashboard-freshness.ts');
+ const doc=JSON.parse(readFileSync(join(root,'docs','architecture.json'),'utf8'));
+ assert.equal(doc.sections[0].no,'00');
+ assert.equal(doc.sections[0].title,architectureSections[0].title);
+ const table=doc.sections[0].blocks.find(b=>b.type==='table');
+ assert.deepEqual(table.head,[...scheduleHead]);
+ assert.deepEqual(table.rows,scheduleRows.map(r=>[...r]));
+ for(const r of scheduleRows.slice(0,3))assert.ok(r.join(' ').includes(SYNC_SCHEDULE.send));
+ assert.deepEqual(doc.sections[2].blocks[0].lines,[...summaryLines],'02 요약도 같은 문장');
+});
+
