@@ -12,14 +12,14 @@ export const architectureSections=[
  {no:'04',kicker:'배포·비밀값',title:'비밀 키는 Vercel 서버에만 둔다'},
  {no:'05',kicker:'데이터 흐름',title:'검증을 통과한 데이터만 저장된다'},
  {no:'06',kicker:'화면',title:'다섯 탭이 같은 조회 결과를 나눠 본다'},
- {no:'07',kicker:'API',title:'API 4개: 수집기 2개, 화면 2개'},
+ {no:'07',kicker:'API',title:'API 3개: 수집기 1개, 화면 2개'},
  {no:'08',kicker:'안전장치',title:'키·데이터·DB 접근을 따로 막는다'},
  {no:'09',kicker:'개발 방식',title:'계획→구현→검수→반영을 AI가 돈다'}
 ] as const satisfies readonly ArchitectureSection[];
 
 /** Text for the target-structure diagram (01). Names only: no real domains, URLs or key values. */
 export const targetDiagram={
- ariaLabel:'목표 구조: GitHub 저장소와 AI 팀(PM 계획·점검, 구현, 검수, CI)은 코드만 다루고 데이터가 없다. GitHub 에서 왼쪽 개발 영역의 Vercel 개발계(PR 미리보기, AI 테스트)와 Supabase 개발 DB(가짜 데이터만)로, 오른쪽 운영 영역의 Vercel 운영계(반영 10개마다 배포)와 Supabase 운영 DB(실데이터, 본인 행만 RLS)로 이어진다. 피클AI 는 토큰으로 운영계 POST /api/ingest 에 보내고, 내 폰은 로그인 후 운영계에서 조회한다. AI 는 운영계와 운영 DB 에 접근하지 않는다.',
+ ariaLabel:'목표 구조: GitHub 저장소와 AI 팀(PM 계획·점검, 구현, 검수, CI)은 코드만 다루고 데이터가 없다. GitHub 에서 왼쪽 개발 영역의 Vercel 개발계(PR 미리보기, AI 테스트)와 Supabase 개발 DB(가짜 데이터만)로, 오른쪽 운영 영역의 Vercel 운영계(main 반영 즉시 배포)와 Supabase 운영 DB(실데이터, 본인 행만 RLS)로 이어진다. 피클AI 는 토큰으로 운영계 POST /api/ingest 에 보내고, 내 폰은 로그인 후 운영계에서 조회한다. AI 는 운영계와 운영 DB 에 접근하지 않는다.',
  legend:'왼쪽 = AI가 만지는 개발 영역 · 진한 상자 = 실데이터(AI 접근 금지)',
  devLabel:'개발',
  opsLabel:'운영',
@@ -27,7 +27,7 @@ export const targetDiagram={
  team:['PM','구현','검수','CI'],
  devApp:['Vercel','개발계','PR 미리보기'],
  devDb:['Supabase','개발 DB','가짜 데이터만'],
- opsApp:['Vercel','운영계','반영 10개마다'],
+ opsApp:['Vercel','운영계','main 반영 즉시'],
  opsDb:['Supabase','운영 DB','실데이터 · RLS'],
  users:['피클AI','내 폰','토큰 · 로그인']
 } as const;

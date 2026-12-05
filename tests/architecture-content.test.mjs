@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readdirSync,readFileSync} from 'node:fs';
 import {join,relative,sep} from 'node:path';
 import * as content from '../lib/architecture-content.ts';
-import {architectureSections,apiRows,vercelEnv,githubSecrets,flowSteps,targetRows,targetDiagram,safeguardRows} from '../lib/architecture-content.ts';
+import {architectureSections,apiRows,vercelEnv,githubSecrets,flowSteps,targetRows,targetDiagram,safeguardRows,summaryLines} from '../lib/architecture-content.ts';
+import {SYNC_SCHEDULE} from '../lib/dashboard-freshness.ts';
 
 const root=new URL('..',import.meta.url).pathname;
 const routeFiles=(dir)=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?routeFiles(join(dir,e.name)):e.name==='route.ts'?[join(dir,e.name)]:[]);
@@ -139,6 +140,40 @@ test('dashboard registers the architecture tab outside the data-loading branch',
  assert.match(src,/tab!=='architecture'&&<button type="button" className=\{"refreshButton"/);
 });
 
+// Step 2 (run #142): API 제목·도식을 현재 운영 기준(main 반영 즉시 배포, API 3개)으로 고정.
+// 요약 문장 고정은 아래 '00 수집 일정' 테스트(main, 2026-12-03 일정 변경)가 맡는다.
+const archDoc=()=>JSON.parse(readFileSync(join(root,'docs','architecture.json'),'utf8'));
+const docSection=(no)=>archDoc().sections.find(s=>s.no===no);
+const docDiagram=()=>docSection('01').blocks.find(b=>b.type==='diagram');
+
+test('(c) API section title counts match apiRows and docs/architecture.json',()=>{
+ const api=architectureSections.find(s=>s.kicker==='API');
+ assert.equal(Number(api.title.match(/\d+/)[0]),apiRows.length);
+ const collectors=api.title.match(/수집기 (\d+)개/);
+ assert.ok(collectors,api.title);
+ assert.equal(Number(collectors[1]),apiRows.filter(r=>r.caller.includes('수집기')).length);
+ assert.equal(archDoc().sections.find(s=>s.kicker==='API').title,api.title);
+});
+
+test('(d) docs/architecture.json ops box second line matches targetDiagram.opsApp[2]',()=>{
+ const box=docDiagram().boxes.find(b=>b.lines?.[0]==='Vercel 운영계');
+ assert.ok(box,'no Vercel 운영계 box');
+ assert.equal(box.lines[1],targetDiagram.opsApp[2]);
+ assert.ok(box.lines[1].includes('main'));
+});
+
+test('(e) diagram labels say main 반영 즉시 배포',()=>{
+ assert.ok(targetDiagram.ariaLabel.includes('main 반영 즉시 배포'));
+ assert.ok(docDiagram().label.includes('main 반영 즉시 배포'));
+});
+
+test('(f) no stale 10개마다 / API 4개 wording',()=>{
+ const texts=[JSON.stringify(targetDiagram),readFileSync(join(root,'docs','architecture.json'),'utf8'),readFileSync(join(root,'lib','architecture-content.ts'),'utf8')];
+ for(const t of texts){
+  assert.ok(!t.includes('10개마다'));
+  assert.ok(!t.includes('API 4개'));
+ }
+});
 test('00 수집 일정: 화면 표 = docs/architecture.json 00 표, 시각은 SYNC_SCHEDULE 에서',async()=>{
  const {scheduleHead,scheduleRows,summaryLines}=content;
  const {SYNC_SCHEDULE}=await import('../lib/dashboard-freshness.ts');

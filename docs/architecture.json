@@ -48,7 +48,7 @@
           "type": "diagram",
           "width": 300,
           "height": 222,
-          "label": "목표 구조: GitHub·AI 팀은 코드만 다루고 개발계·개발 DB(가짜 데이터)에서 테스트, 운영계·운영 DB(실데이터)는 피클AI·내 폰만 사용",
+          "label": "목표 구조: GitHub·AI 팀은 코드만 다루고 개발계·개발 DB(가짜 데이터)에서 테스트, 운영계(main 반영 즉시 배포)·운영 DB(실데이터)는 피클AI·내 폰만 사용",
           "boxes": [
             {
               "x": 4,
@@ -131,7 +131,7 @@
               "h": 44,
               "lines": [
                 "Vercel 운영계",
-                "반영 10개마다"
+                "main 반영 즉시"
               ],
               "tone": "plain"
             },
@@ -651,7 +651,7 @@
     {
       "no": "07",
       "kicker": "API",
-      "title": "API 4개: 수집기 2개, 화면 2개",
+      "title": "API 3개: 수집기 1개, 화면 2개",
       "blocks": [
         {
           "type": "table",
