@@ -95,8 +95,7 @@ export const vercelEnv:readonly EnvRow[]=[
 export const githubSecrets:readonly {name:string;use:string}[]=[
  {name:'BOT_PAT',use:'오케스트레이터 푸시·PR'},
  {name:'CLAUDE_CODE_OAUTH_TOKEN',use:'Claude 구현·리뷰 작업'},
- {name:'CODEX_AUTH_KEY',use:'Codex 계획 리뷰·로그인'},
- {name:'NTFY_TOPIC',use:'진행 알림 전송'}
+ {name:'CODEX_AUTH_KEY',use:'Codex 계획 리뷰·로그인'}
 ];
 
 export const flowSteps=[

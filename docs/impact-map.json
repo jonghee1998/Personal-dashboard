@@ -1,14 +1,90 @@
 {
   "version": 1,
   "envDoc": "docs/ORCH_MANUAL.md",
-  "codeDirs": ["app", "lib", "components"],
-  "envExternal": ["NTFY_TOPIC", "BACKFILL_APPLY_ENABLED"],
+  "codeDirs": [
+    "app",
+    "lib",
+    "components"
+  ],
+  "envExternal": [
+    "BACKFILL_APPLY_ENABLED"
+  ],
   "rules": [
-    { "id": "엔진 버전", "when": ["scripts/orch/**"], "except": ["scripts/orch/*.test.mjs"], "must": ["scripts/orch/VERSION"], "why": "허브 엔진과 같은 버전으로만 바뀜(sync-engine)" },
-    { "id": "워크플로·운영", "when": [".github/workflows/**"], "must": ["docs/ORCH_MANUAL.md", "docs/PM_HANDOFF.md"], "why": "운영 매뉴얼·인수인계" },
-    { "id": "DB 구조", "when": ["supabase/**"], "must": ["docs/architecture.json", "docs/PM_HANDOFF.md", "docs/DEPLOY.md"], "why": "구조 탭·인수인계·운영 적용 절차" },
-    { "id": "인증·환경변수", "when": [".env.example", "lib/supabase*.ts", "lib/collector-auth.ts", "app/login/**", "next.config.ts", "scripts/check-env.mjs"], "must": ["docs/ORCH_MANUAL.md", "docs/DEPLOY.md"], "why": "설정표·배포 env 점검 절차" },
-    { "id": "수신 규격", "when": ["app/api/ingest/**", "lib/ingest-*.ts"], "must": ["docs/INGEST_V2.md", "docs/architecture.json"], "why": "피클AI 수신 규격·구조 탭" },
-    { "id": "디자인 토큰", "when": ["app/globals.css", "app/ui.css"], "must": ["docs/DESIGN_V2.md", "DESIGN.md"], "why": "디자인 규격 문서" }
+    {
+      "id": "엔진 버전",
+      "when": [
+        "scripts/orch/**"
+      ],
+      "except": [
+        "scripts/orch/*.test.mjs"
+      ],
+      "must": [
+        "scripts/orch/VERSION"
+      ],
+      "why": "허브 엔진과 같은 버전으로만 바뀜(sync-engine)"
+    },
+    {
+      "id": "워크플로·운영",
+      "when": [
+        ".github/workflows/**"
+      ],
+      "must": [
+        "docs/ORCH_MANUAL.md",
+        "docs/PM_HANDOFF.md"
+      ],
+      "why": "운영 매뉴얼·인수인계"
+    },
+    {
+      "id": "DB 구조",
+      "when": [
+        "supabase/**"
+      ],
+      "must": [
+        "docs/architecture.json",
+        "docs/PM_HANDOFF.md",
+        "docs/DEPLOY.md"
+      ],
+      "why": "구조 탭·인수인계·운영 적용 절차"
+    },
+    {
+      "id": "인증·환경변수",
+      "when": [
+        ".env.example",
+        "lib/supabase*.ts",
+        "lib/collector-auth.ts",
+        "app/login/**",
+        "next.config.ts",
+        "scripts/check-env.mjs"
+      ],
+      "must": [
+        "docs/ORCH_MANUAL.md",
+        "docs/DEPLOY.md"
+      ],
+      "why": "설정표·배포 env 점검 절차"
+    },
+    {
+      "id": "수신 규격",
+      "when": [
+        "app/api/ingest/**",
+        "lib/ingest-*.ts"
+      ],
+      "must": [
+        "docs/INGEST_V2.md",
+        "docs/architecture.json"
+      ],
+      "why": "피클AI 수신 규격·구조 탭"
+    },
+    {
+      "id": "디자인 토큰",
+      "when": [
+        "app/globals.css",
+        "app/ui.css"
+      ],
+      "must": [
+        "docs/DESIGN_V2.md",
+        "DESIGN.md"
+      ],
+      "why": "디자인 규격 문서"
+    }
   ]
 }
