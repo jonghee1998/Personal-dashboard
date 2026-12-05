@@ -16,7 +16,7 @@
 ## 설치
 1. Supabase에서 프로젝트 생성 → DB 스키마 적용 ([supabase/README.md](supabase/README.md))
    - 빈 개발 DB: `supabase/migrations/` 의 파일을 이름순으로 전부 적용
-   - 기존 운영 DB: 적용 상태 미확인 — 운영자가 `supabase/README.md` 의 대조 절차로 판단한 뒤 필요한 것만 적용
+   - 기존 운영 DB: 2026-11-25 운영자가 4→5 를 적용했다(기록은 `supabase/README.md`). 이후 새 파일은 운영자가 같은 대조 절차로 판단한 뒤 필요한 것만 적용(자동 재적용 금지, AI 의 운영 DB 접근 금지)
 2. Supabase Authentication > Users에서 본인 로그인 계정 생성; UUID를 복사
 3. Vercel에 이 GitHub 저장소를 import (Framework: Next.js)
 4. Vercel Environment Variables에 `.env.example`의 5개 항목 설정
@@ -42,9 +42,10 @@ Body: v2 본문 — `examples/pickle-payload.json`(루트 구조 `{version:2, ru
 
 포인트는 `kind:"benefit", category:"points"`, 지출은 `kind:"transaction", amount:양수`, 정산은 `kind:"settlement", amount:받을 금액`으로 표준화.
 
-**중요:** 피클AI가 과거 정산/할 일 상태를 재전송해도 기존 완료 상태를 되도록 유지하는 병합 코드는 들어 있지만, 동시 쓰기에서 원자성이 보장되는 상태는 아닙니다. 운영 전 SQL RPC 트랜잭션 개선이 필요합니다.
+**완료 상태·메모 보존:** 피클AI가 과거 정산/할 일 상태를 재전송해도 기존 완료(done) 상태와 거래 메모(`metadata.memo`)는 유지된다(`lib/ingest-service.ts` 의 `buildRowsV2`). 저장은 DB 함수 `dashboard_ingest_commit` 이 표 잠금 안에서 검사 때 본 행이 그대로인지 확인한 뒤 하고, 그사이 바뀌었으면 `409 CONCURRENT_CHANGE` 로 거부하므로 동시 쓰기가 완료 상태·메모를 덮어쓰지 못한다. 화면의 메모 수정은 DB 함수 `dashboard_item_set_memo` 의 UPDATE 한 번으로 한다.
 
 **보안:** Private repo여도 배포 URL은 공개될 수 있습니다. API 토큰 및 service role key는 Vercel 서버 환경변수에만 저장하고 피클AI에는 ingest token만 전달하세요. 이 시스템은 은행 자격증명 수집용이 아닙니다.
 
 ## 개발 상태
-앱 코드의 초기 구현은 GitHub에 업로드되었으나, **Vercel/Supabase 실배포 및 빌드·런타임 통합 테스트는 아직 진행되지 않았습니다.** 실제 금융정보 입력은 배포·로그인·API 테스트 후 시작하세요.
+2026-11-25 부터 이 저장소 main 이 운영 Vercel 에 연결돼 main 반영이 곧 운영 배포다.
+단위·화면 테스트와 CI Postgres(db 잡) DB 테스트가 CI 에서 돈다.
