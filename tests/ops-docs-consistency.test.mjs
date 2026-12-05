@@ -208,6 +208,188 @@ test('(c) DEPLOY 검사 함수는 줄 시작 ⑤·⑥ 경계로만 자르고 어
   assert.throws(() => checkDeployStep5('⑤ 운영 DB 확인:\n' + rec + '⑥ 끝\n' + body, 'fake.md'), /표 머리/);
 });
 
+// ---------------- 12단계 검수 잔여: 인수인계 진행 중 절·README·프로젝트 계획 ----------------
+
+const README = 'README.md';
+const PLAN = 'docs/PROJECT_PLAN.md';
+
+/** 긍정 문장을 요구하는 줄에 있으면 안 되는 부정 표현. */
+export const NEGATIONS = ['않', '아니', '못', '미적용', '미확인'];
+
+/** '## <title>' 제목 줄 다음부터 다음 '## ' 제목 전까지. 비었거나 제목이 없으면 파일 이름과 제목을 담아 throw. */
+export function sectionOf(text, title, fileName) {
+  if (typeof text !== 'string' || text.trim() === '') throw new Error(`${fileName} 이 비어 있음`);
+  const lines = text.split('\n');
+  const head = `## ${title}`;
+  const start = lines.findIndex((l) => l.trim() === head);
+  if (start < 0) throw new Error(`${fileName} 에 '${head}' 제목이 없음`);
+  let end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
+  if (end < 0) end = lines.length;
+  return lines.slice(start + 1, end).join('\n');
+}
+
+const negationsIn = (line) => NEGATIONS.filter((n) => line.includes(n));
+
+/** 인수인계 '## 지금 진행 중' 절: Run 번호와 '진행 중' 이 같은 줄에 없고, #148 완료 기록과 오케스트레이터 참조가 있는지. */
+export function checkHandoffInProgress(text, fileName = HANDOFF) {
+  const sec = sectionOf(text, '지금 진행 중', fileName);
+  for (const line of sec.split('\n')) {
+    if (/Run #\d+/.test(line) && line.includes('진행 중')) {
+      throw new Error(`${fileName} 지금 진행 중 절에 Run 번호와 '진행 중' 이 같은 줄에 있음: ${line.trim()}`);
+    }
+  }
+  if (!sec.includes('#148')) throw new Error(`${fileName} 지금 진행 중 절에 '#148' 완료 기록이 없음`);
+  if (!sec.includes('오케스트레이터')) throw new Error(`${fileName} 지금 진행 중 절에 '오케스트레이터' 참조가 없음`);
+  return sec;
+}
+
+/** 절 안에서 needles 를 모두 담은 첫 줄. 없으면 throw, 그 줄에 부정 표현이 있으면 throw. */
+function positiveLine(sec, needles, fileName, label) {
+  const line = sec.split('\n').find((l) => needles.every((w) => l.includes(w)));
+  if (line === undefined) throw new Error(`${fileName} ${label} 절에 '${needles.join("'·'")}' 를 담은 줄이 없음`);
+  const neg = negationsIn(line);
+  if (neg.length) throw new Error(`${fileName} ${label} 절 줄에 부정 표현 '${neg.join("'·'")}' 가 있음: ${line.trim()}`);
+  return line;
+}
+
+/** README 개발 상태·설치 절이 운영 기록(main=운영 배포, CI Postgres, 2026-11-25 4→5 적용)과 맞는지. */
+export function checkReadmeDevStatus(text, fileName = README) {
+  const dev = sectionOf(text, '개발 상태', fileName);
+  if (dev.includes('아직 진행되지 않았')) throw new Error(`${fileName} 개발 상태 절에 '아직 진행되지 않았' 가 남음`);
+  positiveLine(dev, ['main 반영이 곧 운영 배포'], fileName, '개발 상태');
+  positiveLine(dev, ['CI Postgres', 'CI 에서 돈다'], fileName, '개발 상태');
+
+  const setup = sectionOf(text, '설치', fileName);
+  const line = setup.split('\n').find((l) => l.includes('기존 운영 DB'));
+  if (line === undefined) throw new Error(`${fileName} 설치 절에 '기존 운영 DB' 줄이 없음`);
+  const missing = ['2026-11-25', '4→5', '운영자', 'supabase/README.md'].filter((w) => !line.includes(w));
+  if (missing.length) throw new Error(`${fileName} 설치 절 기존 운영 DB 줄에 '${missing.join("'·'")}' 가 없음`);
+  if (!line.includes('2026-11-25 운영자가 4→5 를 적용했다')) {
+    throw new Error(`${fileName} 설치 절 기존 운영 DB 줄에 '2026-11-25 운영자가 4→5 를 적용했다' 가 없음`);
+  }
+  const neg = negationsIn(line);
+  if (neg.length) throw new Error(`${fileName} 설치 절 기존 운영 DB 줄에 부정 표현 '${neg.join("'·'")}' 가 있음`);
+
+  for (const bad of ['원자성이 보장되는 상태는 아닙니다', '적용 상태 미확인']) {
+    if (text.includes(bad)) throw new Error(`${fileName} 에 옛 문구 '${bad}' 가 남음`);
+  }
+}
+
+/** 프로젝트 계획의 구조·원칙·단계 절이 현재 운영(CI Postgres, 로드맵 기준)과 맞는지. */
+export function checkProjectPlan(text, roadmapObj, fileName = PLAN) {
+  const struct = sectionOf(text, '구조', fileName);
+  for (const w of ['목표', 'CI Postgres']) {
+    if (!struct.includes(w)) throw new Error(`${fileName} 구조 절에 '${w}' 가 없음`);
+  }
+  const principle = sectionOf(text, '원칙', fileName);
+  if (!principle.includes('운영 DB에 접근하지 않는다')) throw new Error(`${fileName} 원칙 절에 '운영 DB에 접근하지 않는다' 가 없음`);
+  if (principle.includes('개발용 Supabase(가짜 데이터)로만')) {
+    throw new Error(`${fileName} 원칙 절에 옛 문구 '개발용 Supabase(가짜 데이터)로만' 이 남음`);
+  }
+  const stages = sectionOf(text, '단계', fileName);
+  for (const w of ['이사 당시', 'docs/roadmap.json']) {
+    if (!stages.includes(w)) throw new Error(`${fileName} 단계 절에 '${w}' 가 없음`);
+  }
+  const phases = integerPhases(roadmapObj);
+  if (phases.every((p) => p.status === 'done')) {
+    const max = Math.max(...phases.map((p) => Number(p.id)));
+    if (!stages.includes(`1~${max}단계 완료`)) throw new Error(`${fileName} 단계 절에 '1~${max}단계 완료' 가 없음`);
+  }
+}
+
+test('(f) 실제 PM_HANDOFF·README·PROJECT_PLAN 이 진행 중·개발 상태·계획 검사를 통과한다', () => {
+  const sec = checkHandoffInProgress(read(HANDOFF));
+  assert.ok(sec.includes('#148') && sec.includes('오케스트레이터'));
+  assert.doesNotThrow(() => checkReadmeDevStatus(read(README)));
+  assert.doesNotThrow(() => checkProjectPlan(read(PLAN), roadmap));
+});
+
+test('(f) 세 검사 함수는 빈 문자열·제목 없음을 파일 이름과 함께 잡는다', () => {
+  for (const [fn, title] of [
+    [(t) => checkHandoffInProgress(t, 'fake.md'), '## 지금 진행 중'],
+    [(t) => checkReadmeDevStatus(t, 'fake.md'), '## 개발 상태'],
+    [(t) => checkProjectPlan(t, roadmap, 'fake.md'), '## 구조'],
+  ]) {
+    assert.throws(() => fn(''), /fake\.md 이 비어 있음/);
+    assert.throws(() => fn('  \n'), /fake\.md 이 비어 있음/);
+    assert.throws(() => fn('# 가짜\n## 다른 절\n- 가짜\n'), new RegExp(`fake\\.md 에 '${title}' 제목이 없음`));
+  }
+  assert.equal(sectionOf('## 가 절\n- 가짜\n## 나 절\n- 무시\n', '가 절', 'fake.md').trim(), '- 가짜');
+});
+
+const HO_OK = '# 가짜\n## 지금 진행 중\n- 1~2단계 완료. 정리는 Run #142(PR #148)로 반영됐다.\n  - Run #119(11단계 마무리): 가짜 기록\n  - Run 의 진행 상태는 오케스트레이터를 본다.\n## 다음\n- 가짜\n';
+
+test('(f) checkHandoffInProgress 는 Run 진행 중 줄·#148·오케스트레이터 누락을 잡는다', () => {
+  assert.doesNotThrow(() => checkHandoffInProgress(HO_OK, 'fake.md'));
+  assert.throws(() => checkHandoffInProgress(HO_OK.replace(': 가짜 기록', ': 가짜 기록\n- 지금은 Run #142(합성 정리)만 진행 중이다.'), 'fake.md'), /fake\.md .*Run #142/);
+  assert.throws(() => checkHandoffInProgress(HO_OK.replace(': 가짜 기록', ': 가짜 기록\n- 지금은 Run #999(합성)만 진행 중이다.'), 'fake.md'), /fake\.md .*Run #999/);
+  assert.throws(() => checkHandoffInProgress(HO_OK.replace('(PR #148)', '(PR 합성)'), 'fake.md'), /fake\.md .*'#148'/);
+  assert.throws(() => checkHandoffInProgress(HO_OK.replace('오케스트레이터', '상황'), 'fake.md'), /fake\.md .*'오케스트레이터'/);
+  // #148·오케스트레이터가 다른 절에만 있으면 실패
+  assert.throws(() => checkHandoffInProgress('## 지금 진행 중\n- 가짜\n## 다음\n- #148 오케스트레이터\n', 'fake.md'), /'#148'/);
+});
+
+const RM_DEV = '## 개발 상태\n2026-11-25 부터 이 저장소 main 이 운영 Vercel 에 연결돼 main 반영이 곧 운영 배포다.\n단위·화면 테스트와 CI Postgres(db 잡) DB 테스트가 CI 에서 돈다.\n';
+const RM_LINE = '   - 기존 운영 DB: 2026-11-25 운영자가 4→5 를 적용했다(기록은 `supabase/README.md`). 이후 새 파일은 운영자가 판단';
+const rm = (dev = RM_DEV, line = RM_LINE, extra = '') => `# 가짜\n## 설치\n1. 가짜\n${line}\n## 다른 절\n- 가짜${extra}\n${dev}`;
+
+test('(f) checkReadmeDevStatus 는 개발 상태·설치 줄의 누락·다른 절·옛 문구를 잡는다', () => {
+  assert.doesNotThrow(() => checkReadmeDevStatus(rm(), 'fake.md'));
+  // 옛 개발 상태
+  assert.throws(() => checkReadmeDevStatus(rm(RM_DEV + '통합 테스트는 아직 진행되지 않았습니다.\n'), 'fake.md'), /fake\.md .*아직 진행되지 않았/);
+  // 'main' 만 있고 '운영 배포' 없음
+  assert.throws(() => checkReadmeDevStatus(rm('## 개발 상태\nmain\n단위·화면 테스트와 CI Postgres(db 잡) DB 테스트가 CI 에서 돈다.\n'), 'fake.md'), /fake\.md .*main 반영이 곧 운영 배포/);
+  // CI Postgres 가 다른 절에만 있음
+  assert.throws(() => checkReadmeDevStatus(rm(RM_DEV.replace('CI Postgres(db 잡) ', ''), RM_LINE, '\nCI Postgres 테스트가 CI 에서 돈다.'), 'fake.md'), /fake\.md 개발 상태 절에 'CI Postgres'/);
+  // 설치 줄 낱말 각각 누락
+  for (const [w, r] of [['2026-11-25', '2026-합성'], ['4→5', '합성'], ['운영자', '합성인'], ['supabase/README.md', '합성.md']]) {
+    assert.throws(() => checkReadmeDevStatus(rm(RM_DEV, RM_LINE.replaceAll(w, r)), 'fake.md'), new RegExp(`fake\\.md 설치 절 기존 운영 DB 줄에 .*${w.replace(/[.]/g, '\\.')}`), w);
+    // 그 낱말이 설치 절이 아닌 다른 절에만 있음
+    assert.throws(() => checkReadmeDevStatus(rm(RM_DEV, RM_LINE.replaceAll(w, r), `\n- 기존 운영 DB ${w}`), 'fake.md'), /설치 절 기존 운영 DB 줄에/, `${w} 다른 절`);
+  }
+  // 기존 운영 DB 줄이 설치 절에 없음
+  assert.throws(() => checkReadmeDevStatus(rm(RM_DEV, '1. 가짜', `\n${RM_LINE}`), 'fake.md'), /fake\.md 설치 절에 '기존 운영 DB' 줄이 없음/);
+  // 옛 설치 줄·원자성 문장
+  assert.throws(() => checkReadmeDevStatus(rm(RM_DEV, '   - 기존 운영 DB: 적용 상태 미확인 — 운영자가 `supabase/README.md` 대조'), 'fake.md'), /fake\.md 설치 절/);
+  assert.throws(() => checkReadmeDevStatus(rm(RM_DEV, RM_LINE, '\n적용 상태 미확인'), 'fake.md'), /옛 문구 '적용 상태 미확인'/);
+  assert.throws(() => checkReadmeDevStatus(rm(RM_DEV, RM_LINE, '\n동시 쓰기에서 원자성이 보장되는 상태는 아닙니다.'), 'fake.md'), /fake\.md 에 옛 문구 '원자성이 보장되는 상태는 아닙니다'/);
+});
+
+test('(f) checkReadmeDevStatus 는 낱말은 있으나 뜻을 부정하는 줄과 긍정 문구 누락을 잡는다', () => {
+  const dev2 = '\n단위·화면 테스트와 CI Postgres(db 잡) DB 테스트가 CI 에서 돈다.\n';
+  // 긍정 문구 누락
+  assert.throws(() => checkReadmeDevStatus(rm('## 개발 상태\nmain 반영은 운영 배포로 이어지지 않는다. CI 에서 돈다' + dev2), 'fake.md'), /'main 반영이 곧 운영 배포' 를 담은 줄이 없음/);
+  // 낱말 다 있고 부정
+  assert.throws(() => checkReadmeDevStatus(rm('## 개발 상태\nmain 반영이 곧 운영 배포가 아니다.' + dev2), 'fake.md'), /fake\.md 개발 상태 절 줄에 부정 표현 '아니'/);
+  assert.throws(() => checkReadmeDevStatus(rm('## 개발 상태\nmain 반영이 곧 운영 배포다.\nCI Postgres(db 잡) DB 테스트는 CI 에서 돌지 않는다.\n'), 'fake.md'), /'CI Postgres'·'CI 에서 돈다' 를 담은 줄이 없음/);
+  assert.throws(() => checkReadmeDevStatus(rm('## 개발 상태\nmain 반영이 곧 운영 배포다.\nCI Postgres(db 잡) DB 테스트가 CI 에서 돈다고 하나 확인하지 않았다.\n'), 'fake.md'), /부정 표현 '않'/);
+  assert.throws(() => checkReadmeDevStatus(rm('## 개발 상태\nmain 반영이 곧 운영 배포다고 하나 아직 미확인.' + dev2), 'fake.md'), /부정 표현 '미확인'/);
+  // 설치 줄: 적용하지 않았다(긍정 문구 없음)·미확인 덧붙임·긍정 문구 누락
+  assert.throws(() => checkReadmeDevStatus(rm(RM_DEV, '- 기존 운영 DB: 2026-11-25 운영자가 4→5 를 적용하지 않았다(기록은 supabase/README.md)'), 'fake.md'), /'2026-11-25 운영자가 4→5 를 적용했다' 가 없음/);
+  assert.throws(() => checkReadmeDevStatus(rm(RM_DEV, '- 기존 운영 DB: 2026-11-25 운영자가 4→5 를 적용했다(기록은 supabase/README.md)고 하나 아직 미확인'), 'fake.md'), /fake\.md 설치 절 기존 운영 DB 줄에 부정 표현 '미확인'/);
+  assert.throws(() => checkReadmeDevStatus(rm(RM_DEV, '- 기존 운영 DB: 2026-11-25 운영자가 4→5 를 적용했다(기록은 supabase/README.md)고 볼 수 없다. 못 믿음'), 'fake.md'), /부정 표현 '못'/);
+  assert.throws(() => checkReadmeDevStatus(rm(RM_DEV, '- 기존 운영 DB: 2026-11-25 4→5 는 운영자 판단(기록은 supabase/README.md)'), 'fake.md'), /'2026-11-25 운영자가 4→5 를 적용했다' 가 없음/);
+});
+
+const PL_OK = '# 가짜\n## 원칙\n- **AI는 운영 DB에 접근하지 않는다.** 가짜 데이터로만.\n## 구조\n목표 구조다. 지금은 CI Postgres 로 대체.\n## 단계\n이사 당시 계획 표다. 기준은 `docs/roadmap.json`, 지금 1~2단계 완료.\n| 1 | 가짜 |\n## 이사 당시 상태\n- 가짜\n';
+const PL_RM = {phases: [{id: '1', status: 'done'}, {id: '2', status: 'done'}]};
+
+test('(f) checkProjectPlan 은 구조·원칙·단계 절의 누락과 옛 문구를 잡는다', () => {
+  assert.doesNotThrow(() => checkProjectPlan(PL_OK, PL_RM, 'fake.md'));
+  assert.throws(() => checkProjectPlan(PL_OK.replace('목표 구조다', '구조다'), PL_RM, 'fake.md'), /fake\.md 구조 절에 '목표'/);
+  assert.throws(() => checkProjectPlan(PL_OK.replace('CI Postgres', '합성 DB'), PL_RM, 'fake.md'), /fake\.md 구조 절에 'CI Postgres'/);
+  assert.throws(() => checkProjectPlan(PL_OK.replace('운영 DB에 접근하지 않는다', '합성'), PL_RM, 'fake.md'), /fake\.md 원칙 절에 '운영 DB에 접근하지 않는다'/);
+  assert.throws(() => checkProjectPlan(PL_OK.replace('가짜 데이터로만.', '테스트는 개발용 Supabase(가짜 데이터)로만 한다.'), PL_RM, 'fake.md'), /fake\.md 원칙 절에 옛 문구/);
+  // 단계 절: 각각 누락(다른 절에 있어도 실패)
+  assert.throws(() => checkProjectPlan(PL_OK.replace('이사 당시 계획', '옛 계획'), PL_RM, 'fake.md'), /fake\.md 단계 절에 '이사 당시'/);
+  assert.throws(() => checkProjectPlan(PL_OK.replace('`docs/roadmap.json`', '로드맵'), PL_RM, 'fake.md'), /fake\.md 단계 절에 'docs\/roadmap\.json'/);
+  assert.throws(() => checkProjectPlan(PL_OK.replace('지금 1~2단계 완료', '지금 1~1단계 완료') + '- 1~2단계 완료\n', PL_RM, 'fake.md'), /fake\.md 단계 절에 '1~2단계 완료'/);
+  // 실제 로드맵(1~12 done)에 대해 '1~12단계 완료' 없는 단계 절
+  assert.throws(() => checkProjectPlan(PL_OK, roadmap, 'fake.md'), /'1~12단계 완료' 가 없음/);
+  // 로드맵이 끝나지 않았으면 완료 표기를 요구하지 않음
+  assert.doesNotThrow(() => checkProjectPlan(PL_OK.replace('지금 1~2단계 완료', '진행'), {phases: [{id: '1', status: 'done'}, {id: '2', status: 'todo'}]}, 'fake.md'));
+});
+
 test('(e) 빈 문자열·제목 없는 문자열은 파일 이름이 든 메시지로 실패', () => {
   assert.throws(() => currentStateSection('', 'fake.md'), /fake\.md 이 비어 있음/);
   assert.throws(() => currentStateSection('  \n', 'fake.md'), /fake\.md/);

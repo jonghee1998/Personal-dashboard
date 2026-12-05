@@ -4,7 +4,7 @@ import {readdirSync,readFileSync} from 'node:fs';
 import {join,relative,sep} from 'node:path';
 import * as content from '../lib/architecture-content.ts';
 import {architectureSections,apiRows,vercelEnv,githubSecrets,flowSteps,targetRows,targetDiagram,safeguardRows,summaryLines} from '../lib/architecture-content.ts';
-import {SYNC_SCHEDULE} from '../lib/dashboard-freshness.ts';
+import {SYNC_SCHEDULE,monitoredSources} from '../lib/dashboard-freshness.ts';
 
 const root=new URL('..',import.meta.url).pathname;
 const routeFiles=(dir)=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?routeFiles(join(dir,e.name)):e.name==='route.ts'?[join(dir,e.name)]:[]);
@@ -183,7 +183,60 @@ test('00 수집 일정: 화면 표 = docs/architecture.json 00 표, 시각은 SY
  const table=doc.sections[0].blocks.find(b=>b.type==='table');
  assert.deepEqual(table.head,[...scheduleHead]);
  assert.deepEqual(table.rows,scheduleRows.map(r=>[...r]));
- for(const r of scheduleRows.slice(0,3))assert.ok(r.join(' ').includes(SYNC_SCHEDULE.send));
+ assert.equal(scheduleRows.length,4,'scheduleRows 행 수: '+scheduleRows.length);
+ for(const r of scheduleRows)assert.equal(r[2],'매일 '+SYNC_SCHEDULE.send,r[0]);
+ const src=(dataset)=>{
+  const list=monitoredSources.filter(s=>s.dataset===dataset);
+  assert.ok(list.length>0,'monitoredSources 에 dataset 없음: '+dataset);
+  return list;
+ };
+ const [tx]=src('transactions'),points=src('points'),[news]=src('news');
+ assert.equal(tx.lagDays,1);
+ assert.equal(points.length,2);
+ for(const p of points)assert.equal(p.lagDays,0);
+ assert.equal(news.lagDays,0);
+ assert.equal(new Set(points.map(p=>p.collect)).size,1,'points collect 불일치');
+ const row=(name)=>scheduleRows.find(r=>r[0]===name);
+ assert.equal(row('카드 거래')[1],'전날 22:00');
+ assert.equal(row('포인트')[1],'매일 07:00');
+ assert.equal(row('뉴스')[1],'매일 07:00');
+ assert.equal(row('카드 거래')[1],'전날 '+tx.collect);
+ assert.equal(row('포인트')[1],'매일 '+points[0].collect);
+ assert.equal(row('뉴스')[1],'매일 '+news.collect);
+ assert.ok(architectureSections[0].title.includes(SYNC_SCHEDULE.send));
+ assert.ok(summaryLines[0].includes(SYNC_SCHEDULE.send));
  assert.deepEqual(doc.sections[2].blocks[0].lines,[...summaryLines],'02 요약도 같은 문장');
+});
+
+test('buildScheduleRows: 합성 값 주입 · 오류',()=>{
+ const {buildScheduleRows,BENEFIT_COLLECT}=content;
+ const syn=[
+  {dataset:'transactions',source:'합성A',collect:'05:15',lagDays:0},
+  {dataset:'points',source:'합성A',collect:'06:45',lagDays:1},
+  {dataset:'points',source:'합성B',collect:'06:45',lagDays:1},
+  {dataset:'news',source:'합성C',collect:'09:30',lagDays:0}
+ ];
+ const rows=buildScheduleRows(syn,'06:05');
+ assert.equal(rows.length,4);
+ assert.equal(rows.find(r=>r[0]==='카드 거래')[1],'매일 05:15');
+ assert.equal(rows.find(r=>r[0]==='포인트')[1],'전날 06:45');
+ assert.equal(rows.find(r=>r[0]==='뉴스')[1],'매일 09:30');
+ assert.equal(rows.find(r=>r[0]==='혜택')[1],BENEFIT_COLLECT);
+ assert.equal(BENEFIT_COLLECT,'매일 07:00');
+ for(const r of rows)assert.equal(r[2],'매일 06:05');
+ const withNews=(over)=>syn.map(s=>s.dataset==='news'?{...s,...over}:s);
+ assert.throws(()=>buildScheduleRows(withNews({lagDays:2}),'06:05'),/news/);
+ assert.throws(()=>buildScheduleRows([syn[0],syn[1],{...syn[2],collect:'06:46'},syn[3]],'06:05'),/points/);
+ assert.throws(()=>buildScheduleRows(syn.filter(s=>s.dataset!=='news'),'06:05'),/news/);
+});
+
+test('architecture-content.ts 소스에 일정 시각 리터럴이 없다(07:00 은 BENEFIT_COLLECT 한 줄)',()=>{
+ const text=readFileSync(join(root,'lib','architecture-content.ts'),'utf8');
+ assert.ok(!text.includes('07:20'));
+ assert.ok(!text.includes('22:00'));
+ const lines=text.split('\n').filter(l=>l.includes('07:00'));
+ assert.equal(lines.length,1,'07:00 줄 수: '+lines.length);
+ assert.ok(lines[0].includes('BENEFIT_COLLECT='));
+ assert.equal(text.split('07:00').length-1,1);
 });
 
