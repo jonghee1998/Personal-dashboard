@@ -501,10 +501,6 @@
             [
               "CODEX_AUTH_KEY",
               "Codex 계획 리뷰·로그인"
-            ],
-            [
-              "NTFY_TOPIC",
-              "진행 알림 전송"
             ]
           ]
         }

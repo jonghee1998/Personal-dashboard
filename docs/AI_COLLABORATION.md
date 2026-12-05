@@ -1,4 +1,6 @@
-# ChatGPT × Pickle AI collaboration protocol
+# AI 팀 × Pickle AI collaboration protocol
+
+> 2026-11부터 개발은 ChatGPT가 아니라 오케스트레이터 AI 팀(Claude PM·구현, Codex 검수)이 맡는다(허브 저장소 jonghee1998/ai-orchestrator 의 docs/ORCH_MANUAL.md). 아래 표의 'AI 팀'이 예전 'ChatGPT' 자리다.
 
 This repository is the **single source of truth for software development and integration contracts** for PERSONAL OS.
 
@@ -6,7 +8,7 @@ This repository is the **single source of truth for software development and int
 
 | Actor | Responsible for | Does not do |
 | --- | --- | --- |
-| ChatGPT | Next.js UI, API contracts, data validation, DB schema, bug fixes, code reviews | Access the user's financial credentials or silently use production data |
+| AI 팀 (오케스트레이터) | Next.js UI, API contracts, data validation, DB schema, bug fixes, code reviews | Access the user's financial credentials or silently use production data |
 | Pickle AI | Read connected user apps (as authorized), normalize source data, POST changes to the ingest API, report integration results | Modify dashboard code or database schema without an agreed GitHub Issue |
 | Project owner | Approve priorities, connect GitHub accounts, set secrets in secure providers, approve production changes | Paste secrets into Issues or commit them |
 
@@ -14,10 +16,10 @@ This repository is the **single source of truth for software development and int
 
 1. Every integration problem or feature change gets an Issue. Use the **Data sync handoff** or **Dashboard change** template.
 2. Pickle AI reports only **sanitized** HTTP status, source category, example *fictional* JSON, and timestamp. No real transactions, account IDs, personal data, headers, token values, cookie values, screenshots with secrets, or original app credentials.
-3. ChatGPT reads the relevant Issue when the user requests action, implements fixes in a pull request (PR) targeting `main`, and posts exact commit references and required JSON contract changes.
+3. The AI 팀 reads the relevant Issue when the user requests action (계획 Issue → 감사 → 구현·검수), implements fixes in a pull request (PR) targeting `main`, and posts exact commit references and required JSON contract changes.
 4. Pickle AI tests the compatible **preview/staging endpoint** if available, and posts a pass/fail comment; the owner approves the release. Never point Pickle AI at preview with the **production** ingest secret.
 5. Merge to `main` only after reviewed results. Vercel deploys `main` as production; each PR gets a Vercel Preview deployment (docs/DEPLOY.md (1)).
-6. Issues are asynchronous **shared notes**, not direct autonomous AI-to-AI messages. Each AI needs its own GitHub connection and permission to read/write this **public** repository, so never put real data, tokens or production URLs in Issues or commits. ChatGPT does not continuously monitor Issues without a separate automation.
+6. Issues are asynchronous **shared notes**, not direct autonomous AI-to-AI messages. Each AI needs its own GitHub connection and permission to read/write this **public** repository, so never put real data, tokens or production URLs in Issues or commits. The AI 팀 acts on plan Issues through the orchestrator engine, not on free-form chat.
 
 ## Integration API
 
