@@ -16,6 +16,7 @@ _마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
   - ⑤ #42: 일회성 API 4개 삭제. 당시 백필 없이 동작을 확인하던 `tests/db/90`은 12단계에서 백필 마이그레이션과 함께 제거했다.
 - 엔진: 자동 모드(`ORCH_AUTO`)가 켜져 있다. 시작·감사 지적 반영·최종 반영·다음 계획 작성(`plan-next`)을 모두 자동으로 한다. Claude 사용량 한도에 걸리면 풀리는 시각까지 기다린다. 사람만 할 수 있는 일은 "사람 할 일 (자동 모드)" Issue(`orch:human`)에 쌓는다.
 - 2026-12-11: 엔진 2.24.0 호출 파일·공통 도구 맞춤(허브 `sync-engine`): .claude/agents/, .claude/skills/tdd-workflow, .claude/skills/verification-loop. 엔진 본문은 허브 @engine-stable.
+- 2026-12-12: 엔진 2.30.0 호출 파일·공통 도구 맞춤(허브 `sync-engine`): orchestrator.yml. 엔진 본문은 허브 @engine-stable.
 
 ## 운영 상태 (중요)
 - 운영 배포는 새 저장소 main 에 연결된 Vercel 에서 된다(2026-11-25 8단계 완료). **main 반영이 곧 운영 배포**이고, 6단계 이후 변경도 운영에 들어갔다. 되돌리기는 Vercel Deployments → Instant Rollback(사람).
