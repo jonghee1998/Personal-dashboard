@@ -30,7 +30,7 @@
       "id": "0.5",
       "title": "엔진·워크플로 설치",
       "status": "done",
-      "note": "엔진 2.9.0(허브와 동일, check-projects 점검) · 스위치 관문·정합성 CI 포함"
+      "note": "엔진 본문은 허브에만 있고 이 저장소는 @engine-stable 호출 파일로 부름(2026-12-11 전환, check-projects 점검) · 스위치 관문·정합성 CI 포함"
     },
     {
       "id": "0.6",
