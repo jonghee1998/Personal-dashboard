@@ -4,6 +4,7 @@ import {logApiFailure} from '@/lib/api-log';
 import {z} from 'zod';
 import {adminDb} from '@/lib/supabase-server';
 import {handleIngest,readAllPages,type IngestDeps,type Row} from '@/lib/ingest-service';
+import {isCardSmsBody,parseSamsungCardSms,cardSmsIngestBody} from '@/lib/card-sms';
 export const runtime='nodejs';
 // 처리 본체는 lib/ingest-service.ts. 쓰기는 DB 함수 dashboard_ingest_commit 하나로만 한다(직접 upsert 없음).
 // 충돌 키(user_id, kind, external_id)는 그 함수의 on conflict 에 있다.
@@ -32,6 +33,13 @@ export async function POST(req:NextRequest){
  const userId=process.env.DASHBOARD_USER_ID;
  if(!userId||!z.string().uuid().safeParse(userId).success){logApiFailure('/api/ingest','config');return NextResponse.json({error:'Server not configured'},{status:503});}
  let json:unknown;try{json=await req.json()}catch{return NextResponse.json({error:'Invalid JSON'},{status:400})}
+ // 폰 단축어의 카드 문자 {"card_sms":"원문"} 은 v2 본문으로 바꿔 같은 처리로 저장한다(docs/INGEST_V2.md ⑫).
+ if(isCardSmsBody(json)){
+  const now=new Date();
+  const sms=parseSamsungCardSms(json.card_sms,now);
+  if(!sms.ok)return NextResponse.json({error:'Unrecognized card SMS',code:sms.code},{status:422,headers:{'Cache-Control':'no-store'}});
+  json=cardSmsIngestBody(sms.sms,now);
+ }
  try{
  const out=await handleIngest(json,userId,Date.now(),ingestDeps());
  // 응답은 상태와 상관없이 no-store(결정 D). v1 본문의 410 도 같다.

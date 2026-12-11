@@ -19,6 +19,8 @@ const placeholder=/^(?:\[?\s*(?:가상|더미|샘플|테스트|임의|추정)(?:
 const explicitSyntheticLabel=/^(?:\[(?:demo|dummy|sample|synthetic|mock|test|가상|더미|샘플|테스트)\]|(?:가상|더미|샘플|테스트)\s*(?:데이터|거래|예시|잔액))(?=$|[\s:·-])/i;
 const allowedOrigins:Record<string,readonly string[]>={
  samsungcard:['monimo_session','samsungcard_session','samsungcard_web','card_statement','card_approval_ledger'],
+ // 폰 단축어가 보낸 삼성카드 승인·취소 문자(lib/card-sms.ts, docs/INGEST_V2.md ⑫). 거래만 허용.
+ samsungcard_sms:['card_sms'],
  naverpay:['naverpay_session','naverpay_web'],
  news_rss:['official_rss','official_article','publisher_rss','publisher_web'],
  application_receipt:['official_receipt','application_confirmation','official_confirmation'],
@@ -27,7 +29,7 @@ const allowedOrigins:Record<string,readonly string[]>={
  card_statement:['card_statement','official_receipt']
 };
 export const approvedSources=(record:IngestRecord):readonly string[]=>{
- if(record.kind==='transaction')return ['samsungcard'];
+ if(record.kind==='transaction')return ['samsungcard','samsungcard_sms'];
  if(record.kind==='news')return ['news_rss'];
  if(record.kind==='benefit'){
    if(record.category==='points')return ['samsungcard','naverpay'];
