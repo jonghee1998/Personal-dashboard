@@ -84,7 +84,9 @@ test('removed /api/sync-runs has no row and 수신 API row no longer says 호환
  const row=targetRows.find(r=>r.area==='수신 API');
  assert.ok(row);
  assert.doesNotMatch(row.now,/호환용/);
- assert.equal(row.now,'v2 수신 전용 (v1·실행 보고는 12단계에서 제거)');
+ assert.equal(row.now,'v2 저장 전용 · 입력은 v2 본문과 카드 문자, 둘 다 아니면 410 (v1·실행 보고는 12단계에서 제거)');
+ for(const w of ['v2 저장','v2 본문','카드 문자','410'])assert.ok(row.now.includes(w),w);
+ assert.ok(!row.now.includes('v2 수신 전용'));
  const token=safeguardRows.find(r=>r.name==='ingest 토큰');
  assert.ok(token.desc.includes('수집기 API(/api/ingest)'));
  assert.ok(!token.desc.includes('sync-runs'));

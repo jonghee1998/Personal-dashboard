@@ -397,3 +397,61 @@ test('(e) 빈 문자열·제목 없는 문자열은 파일 이름이 든 메시�
   assert.throws(() => checkHandoff('', roadmap, 'fake.md'), /fake\.md/);
   assert.equal(currentStateSection('## 현재 상태\n- 가짜 줄\n## 다음\n- 무시\n', 'fake.md').trim(), '- 가짜 줄');
 });
+
+// ---------------- README 피클AI API 수신 계약: 저장 v2 전용, 입력 v2 본문·카드 문자 본문, 둘 다 아니면 410 ----------------
+
+/** README '## 피클AI API' 절이 docs/INGEST_V2.md 의 수신 계약(저장 v2 전용·두 입력 형식·410 조건)과 맞는지. 어긋나면 throw. */
+export function checkReadmeIngest(text, fileName = README) {
+  const sec = sectionOf(text, '피클AI API', fileName);
+  const missing = ['version', 'card_sms', '410', 'v1 ingest removed', 'docs/INGEST_V2.md'].filter((w) => !sec.includes(w));
+  if (missing.length) throw new Error(`${fileName} 피클AI API 절에 '${missing.join("'·'")}' 가 없음`);
+  const lines = sec.split('\n');
+  if (!lines.some((l) => l.includes('v2 전용') || l.includes('v2 하나뿐'))) {
+    throw new Error(`${fileName} 피클AI API 절에 저장 문구 'v2 전용' 또는 'v2 하나뿐' 을 담은 줄이 없음`);
+  }
+  for (const line of lines.filter((l) => l.includes('410'))) {
+    const lack = [];
+    if (!line.includes('둘 다 아닌')) lack.push('둘 다 아닌');
+    if (!line.includes('card_sms') && !line.includes('카드 문자')) lack.push('card_sms 또는 카드 문자');
+    if (!line.includes('401') && !line.includes('인증')) lack.push('401 또는 인증');
+    if (lack.length) throw new Error(`${fileName} 피클AI API 절 410 줄에 '${lack.join("'·'")}' 가 없음: ${line.trim()}`);
+    if (line.includes('card_sms') && line.includes('숫자 version 2') && !line.includes('422')) {
+      throw new Error(`${fileName} 피클AI API 절 410 줄에 '숫자 version 2' 와 섞인 본문의 '422' 가 없음: ${line.trim()}`);
+    }
+  }
+  return sec;
+}
+
+const IN_410 = '토큰(401)·서버 설정(503)·JSON 파싱(400)을 통과한 요청 중 v2 본문도 카드 문자 본문도 둘 다 아닌 본문은 DB 호출 없이 `410 v1 ingest removed` — 예: 숫자 version 2 가 없을 때 `card_sms` 값이 문자열이 아닌 본문(숫자 version 2 가 함께 있으면 422).';
+const IN_OK = '# 가짜\n## 피클AI API\n- v2 본문: 숫자 `version` 2 ([docs/INGEST_V2.md](docs/INGEST_V2.md))\n- 카드 문자 본문: 키가 `card_sms` 하나인 합성 문자 본문\n저장 처리는 v2 하나뿐이다(v2 전용).\n'
+  + IN_410 + '\n## 다음\n- 가짜\n';
+const OLD_410 = '`version` 이 숫자 2 가 아닌 본문(옛 v1 형식)은 `410 v1 ingest removed` 로 거부한다.';
+
+test('README 피클AI API 절이 수신 계약(v2 전용·card_sms·410 조건) 검사를 통과한다', () => {
+  const sec = checkReadmeIngest(read(README));
+  assert.ok(!sec.includes('`version` 이 숫자 2 가 아닌 본문(옛 v1 형식)은'));
+  assert.ok(sec.includes('숫자 version 2 가 없을 때'));
+  assert.doesNotThrow(() => checkReadmeIngest(IN_OK, 'fake.md'));
+});
+
+test('checkReadmeIngest 는 제목 없음·누락·옛 410 줄·잘못된 카드 문자 410·v2 전용 누락을 잡는다', () => {
+  // (a) 절 제목 없음
+  assert.throws(() => checkReadmeIngest(IN_OK.replace('## 피클AI API', '## 다른 API'), 'fake.md'), /fake\.md 에 '## 피클AI API' 제목이 없음/);
+  // (b) card_sms 빠짐
+  assert.throws(() => checkReadmeIngest(IN_OK.replaceAll('card_sms', '합성키'), 'fake.md'), /fake\.md 피클AI API 절에 'card_sms' 가 없음/);
+  // (c) 카드 문자 언급 없는 옛 410 줄만 남음
+  assert.throws(() => checkReadmeIngest(IN_OK.replace(IN_410, OLD_410), 'fake.md'), /fake\.md 피클AI API 절 410 줄에 '둘 다 아닌'·'card_sms 또는 카드 문자'·'401 또는 인증' 가 없음/);
+  // (d) 빈 문자열
+  assert.throws(() => checkReadmeIngest('', 'fake.md'), /fake\.md 이 비어 있음/);
+  // (e) 카드 문자를 410 대상으로 잘못 포함(기준 표지 없음)
+  const wrong = '숫자 version 2 가 아니면 카드 문자(card_sms)도 410 v1 ingest removed 이다(401 통과 후).';
+  assert.throws(() => checkReadmeIngest(IN_OK.replace(IN_410, wrong), 'fake.md'), /fake\.md 피클AI API 절 410 줄에 '둘 다 아닌' 가 없음/);
+  // (f) 올바른 410 줄과 모순되는 옛 410 줄이 함께 남음
+  assert.throws(() => checkReadmeIngest(IN_OK.replace(IN_410, IN_410 + '\n' + OLD_410), 'fake.md'), /fake\.md 피클AI API 절 410 줄에 .*옛 v1 형식/);
+  // (g) 저장 'v2 전용' 문구 빠짐
+  assert.throws(() => checkReadmeIngest(IN_OK.replace('저장 처리는 v2 하나뿐이다(v2 전용).', '저장은 합성 경로로 한다.'), 'fake.md'), /fake\.md 피클AI API 절에 저장 문구 'v2 전용'/);
+  // 숫자 version 2 와 섞인 card_sms 410 예시에 422 가 없으면 실패
+  assert.throws(() => checkReadmeIngest(IN_OK.replace('(숫자 version 2 가 함께 있으면 422)', ''), 'fake.md'), /fake\.md .*'422' 가 없음/);
+  // 410 줄이 다른 절에만 있으면 실패
+  assert.throws(() => checkReadmeIngest(IN_OK.replace(IN_410 + '\n', '') + IN_410 + '\n', 'fake.md'), /fake\.md 피클AI API 절에 '410'·'v1 ingest removed' 가 없음/);
+});
