@@ -110,5 +110,10 @@
     ".github/workflows/wait.yml",
     ".github/workflows/cleanup-branches.yml",
     ".github/workflows/dashboard-qa.yml"
+  ],
+  "structureRoots": [
+    "app/*/",
+    "app/api/*/",
+    "components/*/"
   ]
 }

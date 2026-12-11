@@ -732,6 +732,62 @@
           ]
         }
       ]
+    },
+    {
+      "no": "10",
+      "kicker": "코드",
+      "title": "코드 지도: 폴더마다 하는 일",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "경로",
+            "하는 일"
+          ],
+          "rows": [
+            [
+              "app/api",
+              "API 3개(수집기 1개, 화면 2개)"
+            ],
+            [
+              "app/api/ingest",
+              "수집기·폰 단축어가 데이터를 넣음(토큰)"
+            ],
+            [
+              "app/api/dashboard",
+              "화면이 읽는 대시보드 조회(로그인)"
+            ],
+            [
+              "app/api/items",
+              "상태·메모·할 일 바꾸기(로그인)"
+            ],
+            [
+              "app/login",
+              "로그인 화면"
+            ],
+            [
+              "components/dashboard",
+              "다섯 탭 화면 조각(지출·혜택 등)"
+            ],
+            [
+              "lib/ingest-service.ts",
+              "받은 데이터 검증 뒤 저장"
+            ],
+            [
+              "lib/card-bill.ts",
+              "카드 결제월 청구액(확정·예상) 계산"
+            ],
+            [
+              "lib/card-sms.ts",
+              "카드 문자를 거래로 바꾸기"
+            ],
+            [
+              "lib/dashboard-display.ts",
+              "탭별 보여줄 내용 정리"
+            ]
+          ]
+        }
+      ]
     }
   ]
 }
