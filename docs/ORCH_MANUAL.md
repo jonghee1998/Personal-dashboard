@@ -4,7 +4,7 @@
 
 이 저장소만의 차이: 공개 저장소라 실데이터 금지(CLAUDE.md), CI에 개인정보 검사(허브 엔진 `pii-scan`), 사용량 측정·아이디어함은 ai-orchestrator에서만 합니다.
 
-엔진 전환(2026-12-11, 허브 엔진 2.23.2): 옛 엔진 복사본 `scripts/orch/`를 지우고 허브 엔진을 `@engine-stable` 호출 파일로 부릅니다(허브 카나리를 통과한 엔진만 옵니다). CI의 `doc-sync`·`pii-scan`·`screens-needed`는 허브 엔진 액션으로 받습니다. 화면 파일 경로는 `docs/impact-map.json` `uiPaths`(바꾼 스텝은 impeccable 필수, 엔진 2.20.0), 화면과 무관한 경로는 `screensSkipPaths`(그것만 바뀐 PR은 화면 테스트를 건너뜀, 엔진 2.18.0). 동시 실행 스텝 수는 Variable `ORCH_PARALLEL`(2, 엔진 2.23.0 — 허브 매뉴얼 8장). 토큰 점검은 순찰이 함(엔진 2.23.2).
+엔진 전환(2026-12-11, 허브 엔진 2.23.2): 옛 엔진 복사본 `scripts/orch/`를 지우고 허브 엔진을 `@engine-stable` 호출 파일로 부릅니다(허브 카나리를 통과한 엔진만 옵니다). CI의 `doc-sync`·`pii-scan`·`screens-needed`는 허브 엔진 액션으로 받습니다. 화면 파일 경로는 `docs/impact-map.json` `uiPaths`(바꾼 스텝은 impeccable 필수, 엔진 2.20.0), 화면과 무관한 경로는 `screensSkipPaths`(그것만 바뀐 PR은 화면 테스트를 건너뜀, 엔진 2.18.0). 동시 실행은 엔진 기본 2라 이 저장소에 변수를 넣지 않습니다(끄려면 Variable `ORCH_PARALLEL`=1, 엔진 2.23.3 — 허브 매뉴얼 8장). 토큰 점검은 순찰이 함(엔진 2.23.2).
 
 엔진 2.15.1(2026-12-11): 선행 계획을 기다리던(`orch:wait`) 계획을 취소하면 취소 상태를 남겨, 그 계획을 `after`로 기다리던 계획이 바로 시작합니다. 취소했던 계획에 `orch:go`를 다시 붙이면 처음 시작과 똑같이 선행 계획 확인과 대기 순서를 거칩니다.
 
@@ -26,12 +26,12 @@
 | --- | --- | --- | --- |
 | `CLAUDE_CODE_OAUTH_TOKEN`·`BOT_PAT`·`CODEX_AUTH_KEY` | Secret · 이 저장소 | 엔진 | 허브 8장 |
 | `ORCH_SONNET`·`ORCH_OPUS`·`ORCH_FABLE`·`ORCH_CODEX`·`ORCH_PAUSED`·`ORCH_CODEX_DEV`·`ORCH_AUTO`·`ORCH_WINDOW`·`ORCH_DAILY_PLANS` | Variable · 이 저장소(상황판 스위치가 씀) | 엔진 | 허브 4장 기본값 |
-| `ORCH_PARALLEL` | Variable · 이 저장소(상황판 스위치 없음, 2) | 엔진(동시 실행 스텝 수) | 허브 8장 |
+| `ORCH_PARALLEL` | Variable · 선택(넣지 않음 — 엔진 기본 2, 끄려면 1) | 엔진(동시 실행 스텝 수) | 허브 8장 |
 | `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_ANON_KEY` | Vercel `private-dashboard` · 공개값 | 브라우저·서버 Supabase 연결(`lib/supabase.ts`) | 화면 데이터 없음 |
 | `SUPABASE_SERVICE_ROLE_KEY` | Vercel · 서버 비밀 | 서버 저장·조회(`lib/supabase-server.ts`) | API 500 |
 | `PICKLE_INGEST_TOKEN` | Vercel · 서버 비밀 | 피클AI 수신 인증(`lib/collector-auth.ts`) | 수신 401 |
 | `DASHBOARD_USER_ID` | Vercel · 서버 | 수신 데이터의 사용자 ID | 수신 실패 |
 | `BACKFILL_APPLY_ENABLED` | Vercel · 없어야 함(일회성 API 삭제됨) | 없음 — [DEPLOY.md](DEPLOY.md)가 비어 있는지 확인 | — |
 
-연결 관계: 피클AI → `POST /api/ingest`(`PICKLE_INGEST_TOKEN`) → Supabase(서비스 키, 운영 프로젝트 'JH personal dashboard') → 화면. 운영 값 확인·변경은 사람 몫이며 절차는 [DEPLOY.md](DEPLOY.md).
+연결 관계: 피클AI(v2 본문)·폰 단축어(카드 문자 `card_sms`, 같은 토큰) → `POST /api/ingest`(`PICKLE_INGEST_TOKEN`) → Supabase(서비스 키, 운영 프로젝트 'JH personal dashboard') → 화면. 운영 값 확인·변경은 사람 몫이며 절차는 [DEPLOY.md](DEPLOY.md).
 

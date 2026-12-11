@@ -117,6 +117,35 @@ export function rememberReplayRun(runs, args, out) {
   });
 }
 
+/** 카드 문자 수신(api-ingest.mjs 경우 p·q)의 source_system. run_id 는 앱이 문자 해시로 만든다. */
+export const CARD_SMS_SOURCE = 'samsungcard_sms';
+
+/** 가짜 commit 이 합성 사용자의 카드 문자 실행(transactions·samsungcard_sms)을 커밋하면 runs(Map, 키 run_id)에
+ *  rememberReplayRun 과 같은 모양으로 남긴다. 이미 있으면 덮어쓰지 않는다. */
+export function rememberCardSmsRun(runs, args, out) {
+  const run = args?.p_run;
+  if (!(runs instanceof Map) || !run || typeof run.run_id !== 'string' || run.source_system !== CARD_SMS_SOURCE || run.dataset !== 'transactions'
+    || args.p_user !== FAKE_USER_ID || out.status !== 200 || runs.has(run.run_id)) return;
+  runs.set(run.run_id, {
+    user_id: args.p_user, run_id: run.run_id, dataset: run.dataset, source_system: run.source_system,
+    status: run.status, error_code: run.error_code ?? null, expected_count: run.item_count, payload_digest: run.payload_digest,
+    commit_source: 'ingest_v2', accepted_count: out.body.items.length,
+    source_as_of: run.source_as_of ?? null, collected_at: run.collected_at ?? null,
+  });
+}
+
+const cardSmsRow = (runs, query) => {
+  const runFilter = new URLSearchParams(query).getAll('run_id').find(v => v.startsWith('eq.'));
+  const row = runs instanceof Map && runFilter ? runs.get(runFilter.slice(3)) : undefined;
+  return row && row.source_system === CARD_SMS_SOURCE ? row : undefined;
+};
+const isCardSmsRunQuery = (runs, query) => cardSmsRow(runs, query) !== undefined;
+
+/** 가짜 GET dashboard_sync_runs(카드 문자): user_id·dataset·source_system·run_id 필터가 모두 있고 기록과 맞으면 기록, 아니면 [](최초 포함). */
+export function fakeCardSmsRunLookup(runs, query, accept) {
+  return lookupRunRow(cardSmsRow(runs, query), query, accept);
+}
+
 /** 가짜 GET dashboard_sync_runs(f6): select 를 뺀 모든 필터가 기록과 맞아야 반환. user_id·dataset·source_system 필터가 빠지면 []. */
 export function fakeReplayRunLookup(runs, query, accept) {
   if (!(runs instanceof Map)) return {status: 200, body: []};
@@ -166,7 +195,7 @@ export function fakeLogReplayRun() {
 }
 
 /** 가짜 서버 응답 결정 → {status, body}. body: 요청 본문(JSON 이면 객체).
- *  ctx: {authorization: Authorization 헤더, items: 메모리 행(fakePatchItems 가 바꿈), runs: f6 실행 기록 Map(선택)}.
+ *  ctx: {authorization: Authorization 헤더, items: 메모리 행(fakePatchItems 가 바꿈), runs: f6·카드 문자 실행 기록 Map(선택)}.
  *  ctx 없으면 순수 함수(f6 기록을 저장하지 않고 조회는 항상 []).
  *  f7 조회는 ctx 와 상관없이 commit_source 'report' 기록(fakeReportRunLookup). commit 은 f7 을 기억하지 않는다. */
 export function fakeSupabaseResponse(method, path, query, accept, body, ctx = {}) {
@@ -188,11 +217,17 @@ export function fakeSupabaseResponse(method, path, query, accept, body, ctx = {}
     && new URLSearchParams(query).getAll('run_id').some(v => [INGEST_RUN_OK, INGEST_RUN_COMMIT_FAIL, INGEST_RUN_PAGED, INGEST_RUN_FAILED].some(id => v === `eq.${id}`))) {
     return {status: 200, body: []};
   }
+  // 카드 문자 실행 조회: source_system 이 samsungcard_sms 이거나, run_id 가 기억한 카드 문자 실행이면(그때 source_system 이 다르거나 빠지면 [])
+  if (method === 'GET' && path === '/rest/v1/dashboard_sync_runs' && (new URLSearchParams(query).getAll('source_system').includes(`eq.${CARD_SMS_SOURCE}`)
+    || isCardSmsRunQuery(ctx.runs, query))) {
+    return fakeCardSmsRunLookup(ctx.runs, query, accept);
+  }
   if (method === 'POST' && path === '/rest/v1/rpc/dashboard_ingest_existing') return {status: 200, body: fakeExistingPage(body)};
   if (method === 'POST' && path === '/rest/v1/rpc/dashboard_ingest_candidates') return {status: 200, body: {rows: [], next_after: null}};
   if (method === 'POST' && path === '/rest/v1/rpc/dashboard_ingest_commit') {
     const out = fakeCommitResponse(body);
     rememberReplayRun(ctx.runs, body, out);
+    rememberCardSmsRun(ctx.runs, body, out);
     return out;
   }
   if (path.startsWith('/rest/v1/')) {
