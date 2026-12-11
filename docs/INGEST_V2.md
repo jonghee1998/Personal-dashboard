@@ -267,3 +267,18 @@
 - 화면의 원본 상태(`lib/dashboard-freshness.ts` `SYNC_SCHEDULE`·`monitoredSources.lagDays`·`sourceHealth`): **08:00 전**에는 전날 반영분까지 정상, **08:00 이후**에는 오늘 반영분이 있어야 정상이다(포인트·뉴스는 오늘 원본, 카드 거래는 전날 밤 원본). 그 밖에는 '아침 07:20 동기화 미도착 · 마지막 저장값 유지'로 표시한다. 수집 실패·부분 실패는 시각과 상관없이 '최근 수집 실패/불완전'이다.
 - 일정을 바꾸면 이 절, `SYNC_SCHEDULE`(구조 탭 00 수집 일정 표가 이 값을 씀), 그 테스트, `docs/architecture.json` 00 수집 일정·02 요약(`tests/architecture-content.test.mjs`가 화면 표와 대조), `docs/PM_HANDOFF.md`를 함께 고친다. 피클AI 쪽 일정 변경은 사람이 피클에게 전달한다(이 저장소 밖).
 
+
+## ⑫ 카드 문자 수신 (폰 단축어, 2026-12-11)
+
+피클AI 는 카드 거래를 전날 밤에 모아 아침에 보낸다. 그 사이 결제는 폰(아이폰 단축어 자동화)이 삼성카드 승인 알림 문자를 받자마자 같은 경로로 보내 채운다.
+
+- 경로·인증: `POST /api/ingest`, `Authorization: Bearer <PICKLE_INGEST_TOKEN>`(피클AI 와 같은 토큰·같은 검사), `Content-Type: application/json`.
+- 본문: 키가 `card_sms` 하나인 객체 `{"card_sms": "<문자 원문>"}`. 다른 키가 있으면 일반 v2 본문으로 본다(그래서 `version` 이 없으면 410).
+- 처리(`lib/card-sms.ts`): 원문에서 금액(`누적` 금액은 건너뜀)·`MM/DD HH:MM` 승인 시각·그 뒤 가맹점·일시불/할부를 뽑아 v2 본문(`transactions` 실행 1건, 항목 1개)을 만들고 ①~⑦과 같은 `handleIngest` 로 저장한다. 원문·카드번호 끝자리·이름·누적 금액은 저장하지 않는다.
+  - `run.source_system`·`metadata.source_system` = `samsungcard_sms`, `metadata.verification_source` = `card_sms`(`lib/ingest-integrity.ts` 가 거래에만 허용).
+  - `external_id`·`source_record_id` = `sms-` + 지문 앞 32자, `run_id` = 지문에서 만든 고정 UUID. 지문은 `[Web발신]` 과 모든 공백을 뺀 원문의 sha256 이다. 그래서 같은 문자를 다시 보내면(줄바꿈이 달라도) ⑤ 재전송 규칙으로 200 `idempotent:true`, 저장 0건이다. 같은 가맹점·금액·분의 두 결제는 `누적` 이 달라 다른 건이 된다.
+  - 승인취소 문자는 음수 금액 항목(`metadata.sms_type` `cancel`)으로 저장한다. 승인거절·실패 문자는 저장하지 않는다.
+  - 연도는 문자에 없으므로 서울 오늘 기준 올해로 보고, 내일보다 뒤 날짜면 작년으로 본다.
+- 인식 실패: 422 `{"error":"Unrecognized card SMS","code":...}`(DB 호출 없음). code: `EMPTY`·`TOO_LONG`(2000자 초과)·`NOT_SAMSUNG_CARD`·`NOT_APPROVAL`·`FOREIGN_CURRENCY`(원화 금액 없음)·`NO_AMOUNT`·`NO_DATETIME`·`NO_MERCHANT`.
+- 피클AI 와 겹침 방지(`lib/card-sms-merge.ts`, `/api/dashboard` 응답에서만, DB 는 그대로): 문자 거래는 ① 날짜·금액이 같은 피클AI 거래와 1:1 로 짝지어지면(승인 시각이 가까운 것, 가맹점 이름이 겹치는 것 먼저) 빠지고, ② 짝이 없어도 승인 시각이 피클AI 카드 거래의 마지막 원본 시각(`metadata.as_of`) 이전이면 빠진다. 그래서 피클AI 가 같은 결제를 가져온 뒤에는 한 번만 센다. 숨긴 문자 거래의 메모는 짝지은 피클AI 거래에 메모가 없을 때 화면에 이어서 보인다.
+- 지원 형식(회귀 테스트 `tests/card-sms.test.mjs`, 값은 가짜): 삼성카드 승인 알림(카카오 알림톡, 2026-12-11 사용자 확인)의 4줄 `삼성NNNN승인 이름` / `N원 일시불` / `MM/DD HH:MM 가맹점` / `누적N원`. SMS 의 `[Web발신]`·한 줄로 붙은 문자·CRLF·여분 공백도 같은 건으로 본다. 다른 형식의 실제 문자가 422 를 받으면 그 형식을 이 테스트에 가짜 값으로 더하고 파서를 고친다.

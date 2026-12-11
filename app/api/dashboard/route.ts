@@ -4,6 +4,7 @@ import {visibleDashboardItem} from '@/lib/dashboard-visibility';
 import {isReportedSyntheticId} from '@/lib/ingest-integrity';
 import {latestSourceTime,datasetFor} from '@/lib/sync-audit';
 import {monitoredSources,sourceHealth} from '@/lib/dashboard-freshness';
+import {mergeCardSmsTransactions} from '@/lib/card-sms-merge';
 export const dynamic='force-dynamic';
 
 export async function GET(){
@@ -42,7 +43,8 @@ export async function GET(){
  const stamp=(result:{data:{updated_at:string}[]|null})=>result.data?.[0]?.updated_at??null;
  const newest=(...values:(string|null)[])=>values.filter((v):v is string=>!!v).sort((a,b)=>Date.parse(b)-Date.parse(a))[0]??null;
  // Preserve event-date ordering in the UI after retrieving the latest saved records.
- const items=groups.flatMap(result=>result.data??[]).filter(row=>visibleDashboardItem(row)&&!isReportedSyntheticId(row.external_id)).sort((a,b)=>(b.event_date??'').localeCompare(a.event_date??'')||(b.updated_at??'').localeCompare(a.updated_at??''));
+ // 카드 문자 거래는 피클AI 거래와 겹치면 화면에서 뺀다(lib/card-sms-merge.ts, DB 는 그대로).
+ const items=mergeCardSmsTransactions(groups.flatMap(result=>result.data??[]).filter(row=>visibleDashboardItem(row)&&!isReportedSyntheticId(row.external_id))).sort((a,b)=>(b.event_date??'').localeCompare(a.event_date??'')||(b.updated_at??'').localeCompare(a.updated_at??''));
  const source=(...datasets:string[])=>latestSourceTime(items.filter(row=>datasets.includes(datasetFor(row)??'')));
  const syncHealth=Object.fromEntries(await Promise.all(monitoredSources.map(async spec=>{
    const matching=items.filter(row=>datasetFor(row)===spec.dataset&&row.metadata?.source_system===spec.source);

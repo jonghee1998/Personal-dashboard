@@ -76,6 +76,7 @@ export const scheduleRows=buildScheduleRows(monitoredSources,SYNC_SCHEDULE.send)
 
 export const summaryLines=[
  `피클AI 수집기가 모은 카드(전날 밤)·포인트·혜택·뉴스(아침 7시)를 매일 ${SYNC_SCHEDULE.send} 에 POST /api/ingest 로 보낸다.`,
+ '카드 결제는 폰 단축어가 삼성카드 승인 문자를 받자마자 같은 POST /api/ingest 로 보내, 피클AI 가 가져오기 전까지 채운다.',
  '서버가 검증한 뒤 Supabase 의 dashboard_items 테이블 한 곳에 저장한다.',
  '나는 폰 브라우저로 로그인해 Vercel 에 배포된 이 대시보드에서 본다.',
  '화면은 60초마다 GET /api/dashboard 를 다시 읽어 갱신한다.'
@@ -117,7 +118,7 @@ export const screenRows=[
 export type ApiRow={path:string;methods:string;caller:string;auth:string};
 /** Every app/api/**\/route.ts. tests/architecture-content.test.mjs compares this with the filesystem. */
 export const apiRows:readonly ApiRow[]=[
- {path:'/api/ingest',methods:'POST',caller:'피클AI 수집기',auth:'Bearer 토큰'},
+ {path:'/api/ingest',methods:'POST',caller:'피클AI 수집기 · 폰 단축어(카드 문자)',auth:'Bearer 토큰'},
  {path:'/api/dashboard',methods:'GET',caller:'대시보드 화면',auth:'로그인 세션'},
  {path:'/api/items',methods:'PATCH · POST · DELETE',caller:'대시보드 화면 (상태·메모·할 일)',auth:'로그인 세션'}
 ];
