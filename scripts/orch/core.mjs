@@ -14,6 +14,7 @@ export const LABELS = Object.freeze({
   run: "orch:run",        // set by orchestrator while a run is active
   blocked: "orch:blocked",
   done: "orch:done",
+  wait: "orch:wait",      // set by orchestrator: plan.after issues not finished yet (starts automatically later)
 });
 
 export const LOG_MARK = "<!-- orch:log -->";
@@ -69,6 +70,7 @@ export function validatePlan(p) {
   }
   if (p.auto_merge !== undefined && typeof p.auto_merge !== "boolean") return err("auto_merge는 true/false입니다.");
   if (p.try !== undefined && !(typeof p.try === "string" && p.try.length <= 2000)) return err("try는 2000자 이내 문자열입니다.");
+  if (p.after !== undefined && !(Array.isArray(p.after) && p.after.length <= 10 && p.after.every((x) => Number.isInteger(x) && x > 0))) return err("after는 먼저 끝나야 하는 Issue 번호 배열(최대 10개)입니다.");
   return {
     ok: true,
     plan: {
@@ -78,6 +80,8 @@ export function validatePlan(p) {
       max_retries: maxRetries,
       auto_merge: p.auto_merge ?? true,
       try: isStr(p.try) ? p.try.trim() : "",
+      // 비어 있으면 넣지 않는다: 정규화 결과는 계획 해시(감사 통과 표시)에 쓰이므로, after 없는 기존 계획의 해시를 바꾸지 않는다.
+      ...(p.after?.length ? { after: [...new Set(p.after)] } : {}),
       steps: p.steps.map((s) => ({
         id: s.id,
         title: s.title.trim(),
@@ -458,9 +462,11 @@ const RULES = (step) => [
   "- 파일을 지워야 하면 `git rm <경로>`를 쓴다 (`rm`은 허용되지 않음).",
   "- 셸 명령은 `npm`·`npx`·`node`·`python3`·`ls`·`cat`·`mkdir`·`git status/diff/log/add/rm/commit`으로 시작해야 허용된다. 환경변수를 앞에 붙인 명령(`FOO=1 npm …`)이나 `env`·`bash -c`는 거부되므로, 필요하면 `package.json` scripts에 넣고 `npm run <이름>`으로 실행한다.",
   "- 저장소에 `.claude/skills/`·`.claude/agents/`가 있으면 활용한다: 끝내기 전 `verification-loop` 스킬이 있으면 Skill 도구로 실행하고, 빌드·타입 오류는 해당 보조 에이전트(예: `build-error-resolver`)에 Task 도구로 맡길 수 있다. 스킬 지시가 이 규칙과 충돌하면 이 규칙이 우선한다.",
-  "- 작업이 끝나면 `.orch/SUMMARY.md`에 다음 형식으로 적는다:",
+  "- 작업을 시작하면 먼저 `.orch/SUMMARY.md`를 만들어 두고(제목·바꿀 파일), 끝나면 다음 형식으로 채운다:",
   "  - `## 변경 요약` 3~5줄",
-  "  - `## 완료 기준 확인` done_when 항목별 ✅/❌와 근거(실행한 명령과 결과)",
+  "  - `## 완료 기준 확인` done_when 항목별 ✅/❌와 근거(실행한 명령과 실제 출력 숫자)",
+  "  - 이 환경에서 실행할 수 없는 검사(예: 브라우저 화면 검사)는 `- ⏭ <검사 이름>: 이 환경에서 실행 불가 — PR의 CI 결과로 확인`처럼 사실대로 적는다. `SCREENS_LINE` 같은 자리표시자를 남기지 않는다.",
+  "  - SUMMARY.md는 커밋되지 않고 오케스트레이터가 커밋 메시지·PR 본문으로 옮긴다. 검수 지적이 SUMMARY 내용뿐이면 SUMMARY만 고쳐도 된다(오케스트레이터가 빈 커밋으로 반영한다).",
   "- 중단 조건에 해당하거나 범위 밖 변경 없이는 완료할 수 없으면, 구현을 멈추고",
   "  `.orch/BLOCKED.md`에 이유와 사람이 판단할 내용을 적는다. 추측으로 진행하지 않는다.",
 ];
@@ -699,12 +705,19 @@ export function parseClaudeReview(body) {
 }
 
 /** @returns {{result: "none"|"pass"|"fail"|"error", findings?: object[], summary?: string, url?: string, source: "claude"}} */
-export function claudeReviewVerdict(comments, headSha) {
+/**
+ * Latest trusted Claude review verdict for headSha. `since` (ISO time of the current review request) drops verdicts
+ * posted before that request, so a resumed run or an automatic retry never re-reads an old ERROR for the same commit.
+ */
+export function claudeReviewVerdict(comments, headSha, { since = null } = {}) {
+  const sinceMs = since ? Date.parse(since) : NaN;
   let best = null;
   for (const c of comments ?? []) {
     if (!isTrustedActionsBot(c.user)) continue;
     const r = parseClaudeReview(c.body);
     if (!r || r.sha !== headSha) continue;
+    // GitHub times have whole seconds, the engine's have milliseconds: compare as instants, not strings.
+    if (Number.isFinite(sinceMs) && !(Date.parse(c.created_at ?? "") >= sinceMs)) continue;
     const at = c.updated_at ?? c.created_at ?? "";
     if (!best || at > best.at) best = { ...r, at, url: c.html_url };
   }
@@ -738,6 +751,14 @@ const REVIEW_AGENT_RULES = [
   "- 에이전트 지시가 이 검수 지시와 충돌하면 이 지시가 우선한다.",
 ];
 
+/** 2.15.0: reviews that ran out of turns or hit a refused command left no verdict file (ERROR) and stopped runs. */
+const REVIEW_FILE_FIRST = [
+  "## 판정 파일 먼저 (중요)",
+  "- 시작하자마자 `.orch/REVIEW.json`에 임시 판정을 먼저 쓴다: `{\"verdict\":\"FAIL\",\"summary\":\"검수 진행 중 중단됨\",\"findings\":[{\"path\":\".\",\"body\":\"검수가 끝나기 전에 멈췄다\"}]}`. 검수가 끝나면 최종 판정으로 덮어쓴다.",
+  "- 쓸 수 있는 명령: git diff/log/show, npm test, npm run <스크립트>, npx tsc, node, python3, pytest, python -m pytest, ls, mkdir. 다른 명령이 거부되면 다시 시도하지 말고 코드 읽기로 확인한다.",
+  "- 확인을 끝내지 못한 항목이 있어도 판정 파일은 반드시 최종 내용으로 남긴다. 무엇을 확인하지 못했는지 summary에 적는다.",
+];
+
 export function reviewPrompt(plan, stepId, baseRef) {
   const step = plan.steps.find((s) => s.id === stepId);
   return [
@@ -749,6 +770,8 @@ export function reviewPrompt(plan, stepId, baseRef) {
     "- `npm test`를 실행해 결과를 확인한다.",
     "- 완료 기준을 하나씩 실제 코드와 테스트로 확인한다. 테스트가 기준을 실제로 검증하는지도 본다.",
     "- 버그, 엣지 케이스 누락, 보안 문제, 스텝 범위 밖 변경을 찾는다. 스타일·취향만으로는 FAIL하지 않는다.",
+    "- `.orch/SUMMARY.md`는 커밋되지 않는다. 오케스트레이터가 그 내용을 커밋 메시지와 PR 본문으로 옮기므로 `git log -1 --format=%B`로 확인한다. 파일이 없다는 이유로 FAIL하지 않는다. 브라우저 화면 검사처럼 이 환경에서 못 돌리는 검사는 'CI 결과로 확인'이라고 적혀 있으면 PR의 CI 체크 결과를 기준으로 본다.",
+    ...REVIEW_FILE_FIRST,
     ...REVIEW_AGENT_RULES,
     "## 결과 (반드시 작성)",
     "`.orch/REVIEW.json`에 아래 JSON만 쓴다:",
@@ -769,6 +792,8 @@ export function recheckPrompt(plan, stepIds, baseRef) {
     `- 변경 범위: \`git diff ${baseRef}...HEAD\` (run 전체). 위 스텝이 바꾼 부분을 중심으로 보되, 다른 스텝과의 충돌도 본다.`,
     "- `npm test`를 실행해 결과를 확인한다.",
     "- 완료 기준을 실제 코드와 테스트로 하나씩 확인한다. 버그, 엣지 케이스 누락, 보안 문제, 범위 밖 변경을 찾는다. 스타일만으로는 FAIL하지 않는다.",
+    "- `.orch/SUMMARY.md`는 커밋되지 않는다. 오케스트레이터가 그 내용을 커밋 메시지와 PR 본문으로 옮기므로 `git log -1 --format=%B`로 확인한다. 파일이 없다는 이유로 FAIL하지 않는다. 브라우저 화면 검사처럼 이 환경에서 못 돌리는 검사는 'CI 결과로 확인'이라고 적혀 있으면 PR의 CI 체크 결과를 기준으로 본다.",
+    ...REVIEW_FILE_FIRST,
     ...REVIEW_AGENT_RULES,
     "## 결과 (반드시 작성)",
     "`.orch/REVIEW.json`에 아래 JSON만 쓴다:",
