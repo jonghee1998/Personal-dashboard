@@ -23,6 +23,7 @@ _마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
 - 2026-11-24 확인: 운영 DB에 `dashboard_backfill_batches` 표가 없었다. `BACKFILL_APPLY_ENABLED`는 없다. 피클AI는 일회성 4개 경로를 부르지 않는다.
 
 ## 장애·원인
+- 2026-12-11: `orchestrator`·`pm-merge`가 `pull_request_target`으로 깰 때마다 startup_failure(2026-12-03부터). 원인: GitHub이 2026-12-02부터 공개 저장소에서 이 이벤트를 막음. 조치: 허브 엔진 2.23.4에 맞춰 호출 파일에서 뺌(반영은 push(main)로 바로, 반영 없이 닫은 최종 PR은 다음 순찰이 취소). 재발 방지: 허브 `check-projects` E2가 이 트리거를 쓰면 ❌.
 - 2026-11-24: 운영 Supabase 무료 플랜 활성 2개 한도로 개발 프로젝트 일시정지 → 개발 DB 검증을 CI Postgres(`db` 잡)로 대체.
 - (멈춤·실패가 생기면 날짜·증상·원인·조치를 한 줄씩 더한다 — 허브 NEW_PROJECT 4장 3번)
 
