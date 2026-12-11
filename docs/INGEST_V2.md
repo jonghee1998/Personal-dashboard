@@ -1,12 +1,14 @@
 # 피클AI 수신 규격 v2
 
-상태: v2 전용(9단계 전환, 12단계에서 v1 제거 2026-11-25). `POST /api/ingest` 는 `lib/ingest-service.ts` 의 `handleIngestV2` 로 처리한다. 활성 dataset 은 모두 v2 로 수신을 확인했다(2026-11-25).
+상태: v2 전용(9단계 전환, 12단계에서 v1 제거 2026-11-25). `POST /api/ingest` 는 `lib/ingest-service.ts` 의 `handleIngestV2` 로 처리한다. 저장 처리는 v2 하나뿐이고, HTTP 입력 형식만 두 가지다: v2 본문(숫자 `version` 2)과 폰 단축어의 카드 문자 본문(`card_sms`, ⑫ — 서버가 v2 transactions 본문으로 바꿔 같은 `handleIngest` 로 저장). 활성 dataset 은 모두 v2 로 수신을 확인했다(2026-11-25).
 모든 예시는 가짜 값이다(실제 가맹점·이름·금액 아님).
 
 ## ① 경로·인증·버전 구분
 
 - 경로·인증: `POST /api/ingest`, `Authorization: Bearer <PICKLE_INGEST_TOKEN>`, `Content-Type: application/json`.
-- `POST /api/ingest` 는 숫자 `version` 2 본문만 받는다. `version` 이 없거나 숫자 2 가 아니면(문자열 `"2"` 포함) DB 를 부르지 않고 `410 {"error":"v1 ingest removed","hint":"send version 2"}` 를 돌려준다(옛 v1 수신은 12단계에서 제거).
+- `POST /api/ingest` 는 v2 본문(숫자 `version` 2) 또는 키가 `card_sms` 하나이고 값이 문자열인 카드 문자 본문(⑫, 서버가 v2 transactions 본문으로 바꿔 같은 `handleIngest` 로 저장)을 받는다.
+- 410: 두 입력 분기(v2 본문·카드 문자 본문) 어디에도 해당하지 않는 유효한 JSON 본문(`version` 없음·문자열 `"2"`·`card_sms` 값이 문자열이 아님·`card_sms` 외 키가 섞이고 `version` 없음 등)은 DB 를 부르지 않고 `410 {"error":"v1 ingest removed","hint":"send version 2"}` 를 돌려준다(옛 v1 수신은 12단계에서 제거).
+- `card_sms` 와 숫자 `version` 2 가 섞인 본문은 카드 문자가 아니라 v2 본문으로 보고 엄격한 스키마(②)로 검사하므로 `422 Ingest v2 validation failed`(DB 호출 없음)다.
 
 ## ② 본문 형식과 검사 규칙
 
@@ -83,7 +85,7 @@
 | 400 | `Invalid JSON` |
 | 401 | 토큰 없음·불일치 |
 | 409 | `RUN_ID_CONFLICT` → `{error:"Run id conflict", code:"RUN_ID_CONFLICT"}`, `CONCURRENT_CHANGE` → `{error:"Concurrent change; retry", code:"CONCURRENT_CHANGE"}`, 항목 충돌(`STALE_REPLAY`·`DELETE_TARGET_NOT_FOUND` → `{error:"Production integrity conflict", violations}`, `DUPLICATE_SOURCE_TRANSACTION` → `{error:"Duplicate source transaction", violations}`) |
-| 410 | `version` 이 숫자 2 가 아님(없음·문자열 등) → `{error:"v1 ingest removed", hint:"send version 2"}` (옛 v1 수신은 12단계에서 제거) |
+| 410 | v2 본문도 카드 문자 본문(⑫)도 아님(`version` 없음·문자열 등, `card_sms` 값이 문자열이 아님) → `{error:"v1 ingest removed", hint:"send version 2"}` (옛 v1 수신은 12단계에서 제거). `card_sms` 와 숫자 `version` 2 가 섞이면 v2 스키마 위반 422 |
 | 422 | `{error:"Ingest v2 validation failed", violations:[{index?, code, field}]}` — ②의 code 와 항목 검증 code |
 | 503 | 서버 설정 없음(`Server not configured`), DB 사용 불가(단계와 상관없이 `{error:"Ingest unavailable"}`) |
 
@@ -114,7 +116,7 @@
 테스트 이름은 `tests/ingest-service.test.mjs` 의 `test('…')` 이름이다(따로 적은 것 제외).
 
 - (가) **8단계 배포 조건: `20261124000000`·`20261124000100` 마이그레이션 운영 적용 후 배포**(8단계 기록, 완료). 현재 동작: `scripts/screens/api-ingest.mjs` ⓑ(빌드된 앱에서 v2 → 200, 판정 단위 테스트 `tests/api-ingest-screen.test.mjs`)와 `v2 (가) docs success 예시 → 200, commit p_run·digest 가 parse 결과와 같음`. 8단계 당시의 활성화 전 동작 근거(v1 테스트)는 12단계에서 제거했다.
-- (나) `grep -c '\.upsert(' app/api/ingest/route.ts` → 0줄, 그리고 버전이 숫자 2 가 아닌 본문은 DB 를 부르지 않는다: `version 없음(옛 v1 본문) → 410 v1 ingest removed, deps 호출 0회`, `문자열 "2" → 410 v1 ingest removed, deps 호출 0회`, `숫자 2 가 아닌 version·배열·null·문자열 본문 → 410, deps 호출 0회`(screens 경우 k·l). 8단계 기록의 v1 commit 근거는 12단계에서 제거했다.
+- (나) `grep -c '\.upsert(' app/api/ingest/route.ts` → 0줄, 그리고 버전이 숫자 2 가 아닌 본문은 DB 를 부르지 않는다(카드 문자 본문(⑫)은 서버가 v2 로 바꿔 처리한다): `version 없음(옛 v1 본문) → 410 v1 ingest removed, deps 호출 0회`, `문자열 "2" → 410 v1 ingest removed, deps 호출 0회`, `숫자 2 가 아닌 version·배열·null·문자열 본문 → 410, deps 호출 0회`(screens 경우 k·l). 8단계 기록의 v1 commit 근거는 12단계에서 제거했다.
 - (다) `tests/db/80_ingest_support.test.sql` 2부(메모 원자 갱신)와 `app/api/items/route.ts` 메모 수정의 `rpc('dashboard_item_set_memo')`(`tests/items-memo.test.mjs`).
 - (라) `v2 (가) docs success 예시 → 200, commit p_run·digest 가 parse 결과와 같음`(실행 조회가 먼저), `v2 재전송: 다른 digest → 409 RUN_ID_CONFLICT, commit 0회`, `v2 commit_source 'report' 기록과 키 겹침 → 409 RUN_ID_CONFLICT`, `v2 failed 예시 → 200, commit p_rows [] (항목 검사 없음)`, `v2 DB 실패 → v2failure(run_lookup 첫·재조회, status_lookup, duplicate_lookup, write), deps 예외 → unexpected`, `v2 commit CONCURRENT_CHANGE → 409, 끼어든 쓰기도 409`.
 - (마) `v2 (마) 성공 → 뒤 실행이 같은 항목 변경 → 원본 재요청 → 200·items []·upserted 0·idempotent, commit 0회`.
@@ -238,7 +240,7 @@
 - ⓐ 성공 실행(`run.status` 'success'): 200·`idempotent:false`·`upserted` = `manifest.item_count`(1 이상)·`run.status` 'success' → 전환 통과.
 - ⓑ 실패 보고(`run.status` 'failed'): 200·`upserted` 0 → 실패 실행 기록이 저장됐다는 뜻일 뿐 항목 저장은 확인하지 못했으므로 전환 완료가 아니다. 다음 성공 실행의 ⓐ 를 확인한 뒤 완료한다.
 - ⓒ 응답 유실로 같은 본문을 다시 보냄: 200·`idempotent:true`·`upserted:0`·`items []` → 정상(⑤). 저장 확인은 처음 응답 대신 이것으로 하지 않는다.
-- ⓓ 400 `Invalid JSON` → 본문 JSON 형식을 고친다. 410 `v1 ingest removed` → 서버는 본문 최상위의 `version` 이 숫자 2 일 때만 v2 로 처리하고 그 밖(`version` 없음, `"2"` 같은 문자열 등)은 옛 v1 본문으로 보고 DB 를 부르지 않고 이 410 을 낸다(12단계에서 v1 수신 제거, `lib/ingest-service.ts` 56행 `isIngestV2Body`, 57행). 그러므로 실제로 보낸 본문의 최상위 `version` 이 따옴표 없는 숫자 2 인지 확인해 고친다. 빌드된 앱 수신 검사(`scripts/screens/api-ingest.mjs` 경우 k)가 문자열 `"2"` 본문의 이 410 을 확인한다.
+- ⓓ 400 `Invalid JSON` → 본문 JSON 형식을 고친다. 410 `v1 ingest removed` → 서버는 본문 최상위의 `version` 이 숫자 2 일 때만 v2 로 처리하고(카드 문자 본문(⑫)은 서버가 v2 로 바꿔 처리한다) 그 밖(`version` 없음, `"2"` 같은 문자열 등)은 옛 v1 본문으로 보고 DB 를 부르지 않고 이 410 을 낸다(12단계에서 v1 수신 제거, `lib/ingest-service.ts` 56행 `isIngestV2Body`, 57행). 그러므로 실제로 보낸 본문의 최상위 `version` 이 따옴표 없는 숫자 2 인지 확인해 고친다. 빌드된 앱 수신 검사(`scripts/screens/api-ingest.mjs` 경우 k)가 문자열 `"2"` 본문의 이 410 을 확인한다.
 - ⓔ 401 → 토큰을 확인한다(DEPLOY.md).
 - ⓕ 422 → `violations` 의 `code`·`field` 만 보고 본문을 고친다.
 - ⓖ 409 `RUN_ID_CONFLICT` → 같은 실행 키에 이미 다른 기록이 있다는 뜻이다. 바로 새 `run_id` 로 바꾸지 말고 먼저 확인한다: (i) 앞서 같은 실행을 보냈다가 응답을 잃고 본문을 다시 만들어 보낸 경우라면(⑤ 재전송 계약) 원래 보냈던 본문을 바이트 그대로 다시 보낸다 — 이미 저장된 실행이면 200 idempotent 가 나온다; (ii) 옛 `/api/sync-runs` 기록(`commit_source` 'report')과 키가 겹친 경우라면 새 `run_id` 를 쓴다; (iii) 정말 별개의 실행을 보내야 할 때만 새 `run_id` 를 발급하고, `run.run_id` 와 모든 `items[].metadata.run_id` 를 함께 바꾼다(한쪽만 바꾸면 422 `RUN_ID_MISMATCH`, ⑥).
@@ -274,7 +276,7 @@
 피클AI 는 카드 거래를 전날 밤에 모아 아침에 보낸다. 그 사이 결제는 폰(아이폰 단축어 자동화)이 삼성카드 승인 알림 문자를 받자마자 같은 경로로 보내 채운다.
 
 - 경로·인증: `POST /api/ingest`, `Authorization: Bearer <PICKLE_INGEST_TOKEN>`(피클AI 와 같은 토큰·같은 검사), `Content-Type: application/json`.
-- 본문: 키가 `card_sms` 하나인 객체 `{"card_sms": "<문자 원문>"}`. 다른 키가 있으면 일반 v2 본문으로 본다(그래서 `version` 이 없으면 410).
+- 본문: 키가 `card_sms` 하나인 객체 `{"card_sms": "<문자 원문>"}`. 다른 키가 있으면 일반 v2 본문으로 본다(그래서 `version` 이 없으면 410, 숫자 `version` 2 가 있으면 v2 스키마 위반 422). `card_sms` 값이 문자열이 아니어도 카드 문자로 보지 않는다(410).
 - 처리(`lib/card-sms.ts`): 원문에서 금액(`누적` 금액은 건너뜀)·`MM/DD HH:MM` 승인 시각·그 뒤 가맹점·일시불/할부를 뽑아 v2 본문(`transactions` 실행 1건, 항목 1개)을 만들고 ①~⑦과 같은 `handleIngest` 로 저장한다. 원문·카드번호 끝자리·이름·누적 금액은 저장하지 않는다.
   - `run.source_system`·`metadata.source_system` = `samsungcard_sms`, `metadata.verification_source` = `card_sms`(`lib/ingest-integrity.ts` 가 거래에만 허용).
   - `external_id`·`source_record_id` = `sms-` + 지문 앞 32자, `run_id` = 지문에서 만든 고정 UUID. 지문은 `[Web발신]` 과 모든 공백을 뺀 원문의 sha256 이다. 그래서 같은 문자를 다시 보내면(줄바꿈이 달라도) ⑤ 재전송 규칙으로 200 `idempotent:true`, 저장 0건이다. 같은 가맹점·금액·분의 두 결제는 `누적` 이 달라 다른 건이 된다.
