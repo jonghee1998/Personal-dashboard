@@ -455,3 +455,47 @@ test('checkReadmeIngest 는 제목 없음·누락·옛 410 줄·잘못된 카드
   // 410 줄이 다른 절에만 있으면 실패
   assert.throws(() => checkReadmeIngest(IN_OK.replace(IN_410 + '\n', '') + IN_410 + '\n', 'fake.md'), /fake\.md 피클AI API 절에 '410'·'v1 ingest removed' 가 없음/);
 });
+
+/** 로드맵 setup 0.5 항목: 정확히 1개, note 에 @engine-stable 이 있고 고정 엔진 버전 숫자가 없다. */
+export function checkSetup05(roadmapObj, fileName = ROADMAP) {
+  const items = ((roadmapObj && roadmapObj.setup) || []).filter((s) => String(s.id) === '0.5');
+  if (items.length !== 1) throw new Error(`${fileName} setup 에 id '0.5' 항목이 ${items.length}개 (정확히 1개여야 함)`);
+  const note = String(items[0].note || '');
+  if (!note.includes('@engine-stable')) throw new Error(`${fileName} setup '0.5' note 에 '@engine-stable' 이 없음`);
+  if (/\d+\.\d+\.\d+/.test(note)) throw new Error(`${fileName} setup '0.5' note 에 고정 엔진 버전 표기가 있음: ${note}`);
+  return items[0];
+}
+
+test('checkSetup05: 실제 로드맵은 통과하고 어긋난 가짜 객체는 잡는다', () => {
+  assert.doesNotThrow(() => checkSetup05(roadmap));
+  assert.equal(checkSetup05(roadmap).status, 'done');
+  const ok = {id: '0.5', note: '허브 @engine-stable 호출 파일'};
+  const mk = (...setup) => ({setup});
+  assert.doesNotThrow(() => checkSetup05(mk(ok), 'fake.json'));
+  assert.throws(() => checkSetup05(mk({id: '0.4', note: '@engine-stable'}), 'fake.json'), /fake\.json .*'0\.5'/);
+  assert.throws(() => checkSetup05({}, 'fake.json'), /'0\.5'/);
+  assert.throws(() => checkSetup05(mk(ok, Object.assign({}, ok)), 'fake.json'), /'0\.5'/);
+  assert.throws(() => checkSetup05(mk({id: '0.5', note: '엔진 2.9.0 (허브와 동일) @engine-stable'}), 'fake.json'), /고정 엔진 버전/);
+  assert.throws(() => checkSetup05(mk({id: '0.5', note: '엔진(2.9.0) @engine-stable'}), 'fake.json'), /고정 엔진 버전/);
+  assert.throws(() => checkSetup05(mk({id: '0.5', note: '엔진 2.9.0(허브와 동일)'}), 'fake.json'), /@engine-stable/);
+});
+
+/** '지금 진행 중' 절에서 atomic-backfill 과 'PM PR' 을 함께 담은 줄을 돌려준다. 없으면 throw. */
+export function checkHandoffAtomicBackfill(text, fileName = HANDOFF) {
+  const sec = checkHandoffInProgress(text, fileName);
+  const line = sec.split('\n').find((l) => l.includes('atomic-backfill') && l.includes('PM PR'));
+  if (line === undefined) throw new Error(`${fileName} 지금 진행 중 절에 'atomic-backfill'·'PM PR' 을 함께 담은 줄이 없음`);
+  return line;
+}
+
+test('PM_HANDOFF 지금 진행 중 절에 atomic-backfill·PM PR 한 줄 기록이 있다', () => {
+  const line = checkHandoffAtomicBackfill(read(HANDOFF));
+  assert.ok(line.includes('@engine-stable'));
+  const ok = HO_OK.replace('## 다음', '- ci.yml 의 atomic-backfill 분기는 PM PR 몫\n## 다음');
+  assert.doesNotThrow(() => checkHandoffAtomicBackfill(ok, 'fake.md'));
+  assert.throws(() => checkHandoffAtomicBackfill(HO_OK, 'fake.md'), /fake\.md .*atomic-backfill/);
+  const split = HO_OK.replace('## 다음', '- atomic-backfill 분기\n- PM PR 몫\n## 다음');
+  assert.throws(() => checkHandoffAtomicBackfill(split, 'fake.md'), /atomic-backfill/);
+  const other = HO_OK.replace('## 다음\n- 가짜', '## 다음\n- atomic-backfill PM PR');
+  assert.throws(() => checkHandoffAtomicBackfill(other, 'fake.md'), /atomic-backfill/);
+});
