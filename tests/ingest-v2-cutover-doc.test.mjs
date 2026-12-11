@@ -4,6 +4,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {apiIngestCases} from '../scripts/screens/api-ingest.mjs';
 
+/** tests/ops-docs-consistency.test.mjs 의 integerPhases 와 같은 기준(테스트 파일을 import 하면 그 테스트가 다시 돌므로 복제). */
+const integerPhases = (roadmap) => {
+  const list = (roadmap.phases || []).filter((p) => /^\d+$/.test(String(p.id)));
+  assert.ok(list.length > 0, 'docs/roadmap.json: 정수 단계 없음');
+  return list;
+};
+
 const doc = readFileSync(new URL('../docs/INGEST_V2.md', import.meta.url), 'utf8');
 
 const HEADING = /^## ⑪ 전환 확인 절차.*$/gm;
@@ -62,6 +69,52 @@ test('도입부·① 는 v2 전용과 410 을 설명한다', () => {
   for (const word of ['v2 전용', '12단계에서 v1 제거', '410', 'v1 ingest removed', 'send version 2'])
     assert.ok(head.includes(word), `도입부·① 에 '${word}' 가 없음`);
   assert.ok(!head.includes('그 전까지 피클AI 는 v1'), '도입부에 옛 상태 줄이 남아 있음');
+});
+
+test('도입부·① 는 카드 문자(card_sms, ⑫) 예외를 적고 v2 본문만 받는다고 단정하지 않는다', () => {
+  const head = doc.slice(0, doc.search(/^## ②/m));
+  for (const word of ['card_sms', '⑫']) assert.ok(head.includes(word), `도입부·① 에 '${word}' 가 없음`);
+  for (const line of head.split('\n')) {
+    if (line.includes('본문만 받는다')) {
+      assert.ok(line.includes('card_sms'), `카드 문자 예외 없이 '본문만 받는다' 고 단정하는 줄: ${line}`);
+    }
+  }
+  assert.ok(!head.includes('숫자 `version` 2 본문만 받는다'), "도입부·① 에 '숫자 `version` 2 본문만 받는다' 가 남음");
+  // 410 설명 근처(① 안)에 card_sms + version 2 혼합 → v2 스키마 422 가 적혀 있다
+  const s1 = head.slice(head.search(/^## ①/m));
+  const lines = s1.split('\n');
+  const i410 = lines.findIndex((l) => l.includes('410'));
+  assert.ok(i410 >= 0, '① 에 410 설명이 없음');
+  const near = lines.slice(Math.max(0, i410 - 2), i410 + 3).join('\n');
+  assert.ok(
+    near.split('\n').some((l) => l.includes('card_sms') && l.includes('version') && l.includes('422')),
+    '410 설명 근처에 card_sms 와 version 2 혼합 본문의 v2 스키마 422 설명이 없음',
+  );
+});
+
+test('ORCH_MANUAL 연결 관계 줄에 폰 단축어(card_sms)가 있다', () => {
+  const manual = readFileSync(new URL('../docs/ORCH_MANUAL.md', import.meta.url), 'utf8');
+  const line = manual.split('\n').find((l) => l.startsWith('연결 관계'));
+  assert.ok(line, "ORCH_MANUAL 에 '연결 관계' 줄이 없음");
+  assert.ok(line.includes('단축어') || line.includes('card_sms'), `연결 관계 줄에 단축어·card_sms 가 없음: ${line}`);
+});
+
+test('PM_HANDOFF 현재 상태 절에 #163·#164 가 있다', () => {
+  const handoff = readFileSync(new URL('../docs/PM_HANDOFF.md', import.meta.url), 'utf8');
+  const lines = handoff.split('\n');
+  const start = lines.findIndex((l) => l.trim() === '## 현재 상태');
+  assert.ok(start >= 0, "PM_HANDOFF 에 '## 현재 상태' 가 없음");
+  let end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
+  if (end < 0) end = lines.length;
+  const sec = lines.slice(start + 1, end).join('\n');
+  for (const pr of ['#163', '#164']) assert.ok(sec.includes(pr), `현재 상태 절에 '${pr}' 가 없음`);
+});
+
+test('roadmap 12단계는 done 이다', () => {
+  const roadmap = JSON.parse(readFileSync(new URL('../docs/roadmap.json', import.meta.url), 'utf8'));
+  const phase = integerPhases(roadmap).find((p) => String(p.id) === '12');
+  assert.ok(phase, 'roadmap phases 에 id 12 가 없음');
+  assert.equal(phase.status, 'done');
 });
 
 test('⑧ 근거는 삭제된 v1 테스트를 인수 근거로 쓰지 않는다', () => {
