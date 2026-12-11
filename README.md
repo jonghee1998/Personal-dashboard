@@ -35,7 +35,12 @@ Authorization: Bearer <PICKLE_INGEST_TOKEN>
 Content-Type: application/json
 ```
 
-Body: v2 본문 — `examples/pickle-payload.json`(루트 구조 `{version:2, run, items, manifest}` 는 [docs/INGEST_V2.md](docs/INGEST_V2.md) 참고). `version` 이 숫자 2 가 아닌 본문(옛 v1 형식)은 `410 v1 ingest removed` 로 거부한다(v1 수신은 12단계에서 제거, 2026-11-25).
+Body 입력 형식은 두 가지다(기준: [docs/INGEST_V2.md](docs/INGEST_V2.md) 첫 절과 ⑫ 절).
+- v2 본문: 숫자 version 2 — `examples/pickle-payload.json`(루트 구조 `{version:2, run, items, manifest}` 는 [docs/INGEST_V2.md](docs/INGEST_V2.md) 참고).
+- 카드 문자 본문(폰 단축어): `{"card_sms":"<문자 원문>"}` — 키가 `card_sms` 하나이고 값이 문자열. 서버가 v2 transactions 본문으로 바꿔 같은 저장 경로(`handleIngest`)로 저장한다([docs/INGEST_V2.md](docs/INGEST_V2.md) ⑫ 카드 문자 수신). 카드 문자로 인식했지만 문자 해석에 실패하면 422.
+
+저장 처리는 v2 하나뿐이다(v2 전용, 옛 v1 수신은 12단계에서 제거, 2026-11-25).
+토큰(401)·서버 설정(503)·JSON 파싱(400)을 통과한 요청 중 v2 본문도 카드 문자 본문도 둘 다 아닌 본문은 DB 호출 없이 `410 v1 ingest removed` 로 거부한다 — 예: `version` 없음, 문자열 `"2"`, 숫자 version 2 가 없을 때 `card_sms` 값이 문자열이 아니거나 `card_sms` 외 키가 섞인 본문(숫자 version 2 가 함께 있으면 v2 스키마 검사로 422).
 예시는 형식 확인용 합성 값이며, 운영 전송 본문은 수집기가 실제로 검증한 원천 레코드로 만든다([examples/README.md](examples/README.md)).
 
 `items`는 0~500개 배열(성공 실행은 1개 이상, 실패 보고는 0개). `kind`는 transaction / settlement / news / benefit / task / event / journal. `external_id`는 **종류별로 일관된 고유 ID**. 동일 ID 재전송 시 upsert. 항목과 실행 기록(`run`)은 한 트랜잭션으로 함께 저장된다. 모든 데이터는 설정된 `DASHBOARD_USER_ID`로 귀속.
