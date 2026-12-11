@@ -47,6 +47,7 @@ export function checkAiCollabDoc(text) {
   need(api, 'Integration API', /수신은 v2 전용이다[^\n]*12단계에서 v1 제거/, '수신은 v2 전용이고 v1 은 12단계에서 제거됐다는 줄이 없음');
   forbid(api, 'Integration API', /v1 은 지금 사용한다|pickle-payload-v1/, '옛 v1 사용 안내가 남아 있음');
   need(api, 'Integration API', /Request body:[^\n]*`410 v1 ingest removed`/, 'v1 본문은 410 v1 ingest removed 라는 Request body 줄이 없음');
+  need(api, 'Integration API', /card_sms|⑫/, '카드 문자 본문(card_sms, INGEST_V2.md ⑫) 연결이 없음');
   need(api, 'Integration API', /별도 실행 보고 경로 `\/api\/sync-runs` 는 12단계에서 제거됐다/,
     '/api/sync-runs 가 12단계에서 제거됐다는 줄이 없음');
   need(api, 'Integration API', /실행 기록은 v2 본문의 `run` 으로 항목과 함께 저장되므로 따로 보고하지 않는다/,
@@ -110,6 +111,14 @@ const mutations = [
   ['targeting `main`', 'targeting `develop`'],
   [aLine, aReversed],
 ];
+
+test('변형 문서는 잡힌다: Integration API 절의 카드 문자(card_sms·⑫) 연결을 모두 지움', () => {
+  const api = section(doc, 'Integration API');
+  assert.ok(api && /card_sms|⑫/.test(api), '원본 Integration API 절에 card_sms·⑫ 가 없음');
+  const stripped = api.replaceAll('card_sms', '카드문자').replaceAll('⑫', '(합성)');
+  const problems = checkAiCollabDoc(doc.replace(api, stripped));
+  assert.ok(problems.some((p) => p.includes('card_sms')), `카드 문자 연결 누락이 잡히지 않음: ${problems.join(' / ')}`);
+});
 
 for (const [from, to] of mutations) {
   test(`변형 문서는 잡힌다: '${from.slice(0, 40)}' → '${to.slice(0, 40)}'`, () => {

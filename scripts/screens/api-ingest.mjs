@@ -6,6 +6,9 @@
 // ⓙ v2 run f8 실패 보고(run.status 'failed'·items []) → 200 upserted 0.
 // ⓚ v2 모양·version "2"(문자열) → 410 {error:'v1 ingest removed', hint:'send version 2'}·Cache-Control no-store·Supabase 데이터 호출 0건.
 // ⓛ version 없는 옛 v1 본문({items}) → ⓚ 와 같은 기대. ⓜ 인증된 깨진 JSON(끝이 잘린 문자열 원본) → 400 {error:'Invalid JSON'}·데이터 호출 0건.
+// 카드 문자({card_sms}, docs/INGEST_V2.md ⑫): ⓝ 토큰 없음 → 401·데이터 호출 0건 ⓞ 인식 실패 → 422 Unrecognized card SMS·no-store·데이터 호출 0건
+// ⓟ 최초 → 200·commit 1건(source_system samsungcard_sms, 원문·누적·이름 저장 안 함) ⓠ 같은 문자([Web발신]·줄바꿈→공백) 재전송 → 200 idempotent·commit 0건
+// ⓡ {card_sms, version: 2} → v2 본문으로 처리 → 422 Ingest v2 validation failed·데이터 호출 0건 ⓢ {card_sms, memo}(version 없음) → 410 v1 ingest removed.
 // 값은 모두 가짜다. 이 파일은 lib/*.ts 를 import 하지 않는다(node 로 바로 실행). 본문이 v2 규칙을 통과하는지는
 // tests/api-ingest-screen.test.mjs 가 parseIngestV2 로 확인한다.
 import {readFileSync} from 'node:fs';
@@ -100,10 +103,29 @@ export function pagedBody(runId = INGEST_RUN_PAGED, n = PAGED_ITEMS) {
   return withItems(runId, items);
 }
 
+export const CARD_SMS_SOURCE_SYSTEM = 'samsungcard_sms';
+export const CARD_SMS_MERCHANT = '합성가맹점A';
+export const CARD_SMS_AMOUNT = 4500;
+/** 인식할 수 없는 카드 문자(경우 o) */
+export const CARD_SMS_UNRECOGNIZED = '합성 안내 문자입니다';
+
+/** 가짜 삼성카드 승인 문자 4줄(tests/card-sms.test.mjs 의 KAKAO 와 같은 모양). 승인 일시는 서울 기준 어제 12:00 이라
+ *  어떤 실행 시각에도 미래가 아니다(lib/ingest-v2.ts RUN_TIME_ORDER). 1월 1일이면 어제는 12/31 이고 앱이 전년도로 본다. */
+export function cardSmsText(now) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit'})
+    .formatToParts(new Date(now.valueOf() - 86_400_000)).map(p => [p.type, p.value]));
+  return ['삼성0000승인 친*A', '4,500원 일시불', `${parts.month}/${parts.day} 12:00 ${CARD_SMS_MERCHANT}`, '누적9,900원'].join('\n');
+}
+
+/** 같은 문자를 [Web발신] 을 붙이고 줄바꿈을 공백으로 바꾼 재전송 모양(앱은 같은 건으로 본다) */
+export const cardSmsResend = text => `[Web발신] ${text.replace(/\n/g, ' ')}`;
+
 /** 검사 목록 */
 export function apiIngestCases() {
   const json = {'content-type': 'application/json'};
   const auth = {...json, authorization: `Bearer ${FAKE_TOKEN}`};
+  // 호출마다 한 번만 만든다(p·q 가 같은 날짜 문자를 공유)
+  const sms = cardSmsText(new Date());
   return [
     {id: 'b', name: `v2 run ${INGEST_RUN_OK.slice(-2)} → 200`, headers: auth, body: v2Body(INGEST_RUN_OK)},
     {id: 'c', name: `v2 run ${INGEST_RUN_COMMIT_FAIL.slice(-2)} 커밋 RPC 503 → 503`, headers: auth, body: v2Body(INGEST_RUN_COMMIT_FAIL)},
@@ -122,6 +144,14 @@ export function apiIngestCases() {
     {id: 'l', name: 'version 없는 옛 v1 본문 → 410 v1 ingest removed', headers: auth, body: noVersionBody()},
     // m 은 body 대신 rawBody(문자열 원본)를 그대로 보낸다(checkApiIngest 송신부)
     {id: 'm', name: '인증된 깨진 JSON → 400 Invalid JSON', headers: auth, rawBody: truncatedJsonBody()},
+    {id: 'n', name: '토큰 없는 카드 문자 → 401', headers: json, body: {card_sms: sms}},
+    {id: 'o', name: '카드 문자 인식 실패 → 422 Unrecognized card SMS', headers: auth, body: {card_sms: CARD_SMS_UNRECOGNIZED}},
+    // p·q 는 순서가 판정에 필요하다: p 가 카드 문자 실행을 커밋해야(가짜 서버가 기록을 기억) q 가 재전송으로 판정된다.
+    // run_id 는 앱이 문자 해시로 만든다(이 파일은 계산하지 않고 응답·commit 본문에서 읽는다).
+    {id: 'p', name: '카드 문자 최초 → 200 저장 1건', headers: auth, body: {card_sms: sms}},
+    {id: 'q', name: '같은 카드 문자 재전송([Web발신]·한 줄) → 200 idempotent', headers: auth, body: {card_sms: cardSmsResend(sms)}},
+    {id: 'r', name: '카드 문자 + version 2 혼합 → 422 Ingest v2 validation failed', headers: auth, body: {card_sms: sms, version: 2}},
+    {id: 's', name: '카드 문자 + 다른 키(version 없음) → 410 v1 ingest removed', headers: auth, body: {card_sms: sms, memo: 'x'}},
   ];
 }
 
@@ -158,6 +188,16 @@ export function judgeIngestCase(c, observed) {
       if (n) errs.push(`${path.split('/').pop()} RPC ${n}건 (기대 0)`);
     }
   };
+  // 카드 문자 실행 조회: user_id·run_id·dataset transactions·source_system samsungcard_sms 네 필터
+  const isCardLookup = (x, runId) => {
+    if (x.method !== 'GET' || x.path !== RUNS_PATH) return false;
+    const p = new URLSearchParams(x.query);
+    return p.getAll('user_id').includes(`eq.${FAKE_USER_ID}`) && p.getAll('run_id').includes(`eq.${runId}`)
+      && p.getAll('dataset').includes('eq.transactions') && p.getAll('source_system').includes(`eq.${CARD_SMS_SOURCE_SYSTEM}`);
+  };
+  const cardLookup = runId => {
+    if (!calls.some(x => isCardLookup(x, runId))) errs.push(`실행 조회에 user_id·run_id·dataset transactions·source_system ${CARD_SMS_SOURCE_SYSTEM} 네 필터가 모두 있는 요청이 없음`);
+  };
   const noCommit = () => { if (commits.length) errs.push(`commit RPC ${commits.length}건 (기대 0)`); };
   const expectedRun = {run_id: INGEST_RUN_REPLAY, dataset: runKey.dataset, source_system: runKey.source_system, status: 'success', accepted_count: 1};
   const noData = () => {
@@ -192,6 +232,57 @@ export function judgeIngestCase(c, observed) {
     noData();
     break;
   }
+  case 'n': {
+    // 토큰 없는 카드 문자: d 와 같은 판정(인증이 본문 해석보다 먼저)
+    return judgeIngestCase({...c, id: 'd'}, observed);
+  }
+  case 'o': {
+    status(422); noStore();
+    if (!isObj(body) || body.error !== 'Unrecognized card SMS' || typeof body.code !== 'string') errs.push('응답 본문이 {error:"Unrecognized card SMS", code:문자열} 가 아님');
+    noData();
+    break;
+  }
+  case 'p': {
+    status(200); noStore();
+    if (!isObj(body) || body.version !== 2 || body.idempotent !== false || body.upserted !== 1) errs.push('v2 응답 본문이 version 2·idempotent false·upserted 1 이 아님');
+    const args = oneCommit();
+    if (args) {
+      const r = isObj(args.p_run) ? args.p_run : {};
+      if (r.source_system !== CARD_SMS_SOURCE_SYSTEM || r.dataset !== 'transactions' || r.item_count !== 1) {
+        errs.push(`commit p_run 이 source_system ${CARD_SMS_SOURCE_SYSTEM}·dataset transactions·item_count 1 이 아님`);
+      }
+      const row = Array.isArray(args.p_rows) && isObj(args.p_rows[0]) ? args.p_rows[0] : null;
+      if (!row || row.title !== CARD_SMS_MERCHANT || row.amount !== CARD_SMS_AMOUNT) errs.push(`commit p_rows[0] 이 title ${CARD_SMS_MERCHANT}·amount ${CARD_SMS_AMOUNT} 가 아님`);
+      const text = JSON.stringify(row ?? null);
+      const raw = isObj(c.body) && typeof c.body.card_sms === 'string' ? c.body.card_sms : '';
+      const leaks = [raw, ...raw.split('\n').filter(line => !line.includes(CARD_SMS_MERCHANT)), '누적', '친*A'].filter(s => s && text.includes(s));
+      if (leaks.length) errs.push(`commit p_rows[0] 에 원문 일부가 저장됨: ${leaks.map(s => JSON.stringify(s.slice(0, 12))).join(', ')}`);
+      if (typeof r.run_id === 'string') {
+        cardLookup(r.run_id);
+        const lookupAt = calls.findIndex(x => isCardLookup(x, r.run_id));
+        const commitAt = calls.findIndex(x => x.method === 'POST' && x.path === COMMIT_RPC);
+        if (lookupAt > commitAt) errs.push('카드 문자 실행 조회가 commit 보다 뒤에 있음');
+      } else errs.push('commit p_run.run_id 가 문자열이 아님');
+    }
+    break;
+  }
+  case 'q': {
+    status(200); noStore();
+    if (!isObj(body) || body.version !== 2 || body.idempotent !== true || body.upserted !== 0) errs.push('재전송 응답 본문이 version 2·idempotent true·upserted 0 이 아님');
+    noCommit(); noItemLookups();
+    const runId = isObj(body) && isObj(body.run) ? body.run.run_id : undefined;
+    if (typeof runId === 'string') cardLookup(runId);
+    else errs.push('재전송 응답 run.run_id 가 문자열이 아님');
+    break;
+  }
+  case 'r': {
+    // card_sms 외 키가 있으면 카드 문자가 아니다: 숫자 version 2 → 엄격한 v2 스키마 위반(DB 호출 없음)
+    status(422); noStore();
+    if (!isObj(body) || body.error !== 'Ingest v2 validation failed') errs.push('응답 본문 error 가 "Ingest v2 validation failed" 가 아님');
+    noData();
+    break;
+  }
+  case 's':
   case 'k':
   case 'l': {
     // v1 수신 제거(12단계): 숫자 2 가 아닌 version·version 없음 → 410, DB 를 부르지 않는다
