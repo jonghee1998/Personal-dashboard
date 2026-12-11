@@ -15,6 +15,7 @@ _마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
   - ④ #37: `/api/items` 옛 형식 삭제, 상태 수정은 정산·할 일의 pending/done만. `/api/sync-runs` GET 삭제. 예시 v1·v2(`examples/`).
   - ⑤ #42: 일회성 API 4개 삭제. 당시 백필 없이 동작을 확인하던 `tests/db/90`은 12단계에서 백필 마이그레이션과 함께 제거했다.
 - 엔진: 자동 모드(`ORCH_AUTO`)가 켜져 있다. 시작·감사 지적 반영·최종 반영·다음 계획 작성(`plan-next`)을 모두 자동으로 한다. Claude 사용량 한도에 걸리면 풀리는 시각까지 기다린다. 사람만 할 수 있는 일은 "사람 할 일 (자동 모드)" Issue(`orch:human`)에 쌓는다.
+- 2026-12-11: 엔진 2.24.0 호출 파일·공통 도구 맞춤(허브 `sync-engine`): .claude/agents/, .claude/skills/tdd-workflow, .claude/skills/verification-loop. 엔진 본문은 허브 @engine-stable.
 
 ## 운영 상태 (중요)
 - 운영 배포는 새 저장소 main 에 연결된 Vercel 에서 된다(2026-11-25 8단계 완료). **main 반영이 곧 운영 배포**이고, 6단계 이후 변경도 운영에 들어갔다. 되돌리기는 Vercel Deployments → Instant Rollback(사람).
@@ -54,7 +55,7 @@ _마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
 
 ## 결정한 것
 - 2026-12-11: 허브 엔진 `@engine-stable` 전환 — 옛 복사본 `scripts/orch/` 삭제, 호출 파일 13개(허브 `sync-engine`), CI의 doc-sync·pii-scan·screens-needed는 허브 엔진 액션. `impact-map.json`에 `uiPaths`(화면 파일, impeccable 필수)·`screensSkipPaths`(화면 무관 경로) 추가, 옛 '엔진 버전' 규칙 삭제. 동시 실행은 엔진 기본 2(변수 없음, 2.23.3). 토큰은 사용자가 모든 저장소·만료 없음 토큰 하나로 통일(BOT_PAT).
-- 2026-12-11: 엔진 2.23.7 호출 파일 맞춤 — `orchestrator.yml`이 Claude·Codex 비밀값의 **있음/없음만** 엔진에 넘김(`check_secrets: true`, 값은 안 넘김). 순찰(G5)이 빠진 비밀값·라벨·필수 검사·등록을 `[설정] 빠진 설정 점검` Issue 하나로 알림(허브 #496).
+- 2026-12-11: 엔진 2.23.7 호출 파일 맞춤 — `orchestrator.yml`이 Claude·Codex 비밀값을 엔진에 넘기고 엔진은 그 값을 쓰지 않고 **있음/없음만** 확인(`check_secrets: true`). 순찰(G5)이 빠진 비밀값·라벨·필수 검사·등록을 `[설정] 빠진 설정 점검` Issue 하나로 알림(허브 #496).
 - PM PR 자동 반영(2026-12-05, 엔진 2.11.0): PM이 올린 PR에는 라벨 `orch:pm`을 붙인다. CI 통과 + 그 커밋의 Codex 검수 지적 없음이면 엔진 `pm-merge`가 squash 반영한다. 운영 DB 마이그레이션·주문·매매 실행 코드가 든 PR은 건너뛰고 사람 반영 댓글을 남긴다.
 - 2026-12-03: 피클AI 전송 일정을 밤 22:00 → **매일 07:20**으로 바꿈(수집: 카드 거래 전날 22:00, 포인트·혜택·뉴스 07:00). 화면 '지연'은 08:00 기준(그 전엔 어제 원본도 정상) — `docs/INGEST_V2.md` ⑧. 구조 탭 맨 위 00 '수집 일정'에 데이터별 수집·반영 시각 표.
 - 공개 저장소다. 실데이터는 Supabase에만 둔다. AI는 운영 DB에 접근하지 않는다. 화면 구성은 유지하고 디자인은 바꿀 수 있다.
