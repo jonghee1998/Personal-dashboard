@@ -175,6 +175,88 @@ test('⑪ 절에 운영 주소·토큰 모양 문자열이 없다', () => {
   for (const word of ['supabase.co', 'vercel.app', 'eyJ']) assert.ok(!s.includes(word), `⑪ 절에 '${word}' 가 있음`);
 });
 
+// ---- 백필·되돌리기 문구 검사(가짜 문자열로도 부를 수 있게 (text)=>… 형태) ----
+
+/** '백필' 이 들어간 줄 중 '제거' 또는 '12단계' 가 없는 줄(현재 쓰기 경로처럼 쓰는 줄)들 */
+const backfillViolations = (text) =>
+  text.split('\n').filter((l) => l.includes('백필') && !/제거|12단계/.test(l));
+
+/** '### (5) 되돌리기' 소절(다음 '### ' 또는 '## ' 제목 전까지). 없으면 throw */
+const rollbackSection = (text) => {
+  const lines = text.split('\n');
+  const start = lines.findIndex((l) => /^### \(5\) 되돌리기/.test(l));
+  assert.ok(start >= 0, "'### (5) 되돌리기' 소절이 없음");
+  let end = lines.findIndex((l, i) => i > start && /^##(#)? /.test(l));
+  if (end < 0) end = lines.length;
+  return lines.slice(start + 1, end).join('\n');
+};
+
+/** (5) 소절 검사: DEPLOY.md·Instant Rollback·직전 정상 배포, v1·/api/sync-runs 조각은 '제거 전' 포함 */
+const checkRollbackSection = (text) => {
+  const s = rollbackSection(text);
+  for (const word of ['DEPLOY.md', 'Instant Rollback', '직전 정상 배포'])
+    assert.ok(s.includes(word), `(5) 되돌리기 소절에 '${word}' 가 없음`);
+  const pieces = s.split('\n').flatMap((l) => l.split('. '));
+  for (const p of pieces) {
+    if (p.includes('/api/sync-runs') || p.includes('v1'))
+      assert.ok(p.includes('제거 전'), `v1·/api/sync-runs 를 '제거 전' 조건 없이 말하는 문장: ${p}`);
+  }
+  return true;
+};
+
+/** (5) 소절의 '되돌리기:' 로 시작하는 줄에 '직전 정상 배포' 가 있다 */
+const checkRollbackLine = (text) => {
+  const lines = rollbackSection(text).split('\n')
+    .filter((l) => l.replace(/^[|\-*\s]+/, '').startsWith('되돌리기:'));
+  assert.ok(lines.length >= 1, "(5) 소절에 '되돌리기:' 로 시작하는 줄이 없음");
+  for (const l of lines) assert.ok(l.includes('직전 정상 배포'), `되돌리기 줄에 '직전 정상 배포' 가 없음: ${l}`);
+  return true;
+};
+
+test('백필 줄은 모두 제거·12단계를 함께 적는다(현재 쓰기 경로로 열거하지 않음)', () => {
+  assert.deepEqual(backfillViolations(doc), []);
+  assert.equal(backfillViolations('- 다른 수신 요청·`/api/items` 수정·백필 등 다른 쓰기 경로와도 순서를 정한다.').length, 1);
+  assert.equal(backfillViolations('- 백필 마이그레이션은 12단계에서 제거했다.').length, 0);
+});
+
+test('③ 절: /api/items 의 POST·PATCH·DELETE 쓰기와 표 잠금(share row exclusive)', () => {
+  const start = doc.search(/^## ③/m);
+  assert.ok(start >= 0, '③ 절이 없음');
+  const rest = doc.slice(start + 3);
+  const end = rest.search(/^## /m);
+  const s3 = end < 0 ? rest : rest.slice(0, end);
+  const line = s3.split('\n').find((l) => l.includes('share row exclusive'));
+  assert.ok(line, '③ 절에 share row exclusive 표 잠금 줄이 없음');
+  for (const word of ['/api/items', 'POST', 'PATCH', 'DELETE'])
+    assert.ok(line.includes(word), `③ 절 표 잠금 줄에 '${word}' 가 없음: ${line}`);
+});
+
+test('(5) 되돌리기 소절: DEPLOY.md·Instant Rollback·직전 정상 배포, v1·/api/sync-runs 는 제거 전', () => {
+  assert.equal(checkRollbackSection(doc), true);
+  const wrap = (body, after = '') => `## ⑪ x\n\n- ⓔ 401 → 토큰을 확인한다(DEPLOY.md).${after}\n\n### (5) 되돌리기\n\n${body}\n\n### (6) 자동 검사 근거\n\n- v1 언급(다른 소절)\n`;
+  const ok = '- 되돌리기: DEPLOY.md (4) 와 같이 Vercel Instant Rollback 으로 직전 정상 배포를 고른다(사람).';
+  assert.equal(checkRollbackSection(wrap(ok)), true);
+  // 조건 없는 v1·/api/sync-runs 문장
+  assert.throws(() => checkRollbackSection(wrap(`${ok} v1·\`/api/sync-runs\` 가 있던 서버로 돌아간다.`)));
+  assert.throws(() => checkRollbackSection(wrap('- 되돌리기: Vercel Instant Rollback 으로 이전 배포로 되돌리면 v1·`/api/sync-runs` 가 있던 서버로 돌아간다(사람). DEPLOY.md 직전 정상 배포.')));
+  // 같은 문장이 소절 안 별도 줄에 있는 경우
+  assert.throws(() => checkRollbackSection(wrap(`${ok}\n  v1·\`/api/sync-runs\` 가 있던 서버로 돌아간다.`)));
+  // 같은 줄 다른 문장에만 '제거 전' 이 있는 경우
+  assert.throws(() => checkRollbackSection(wrap(`${ok} 제거 전 배포가 있다. v1 서버로 돌아간다.`)));
+  // DEPLOY.md 가 (5) 소절에는 없고 ⑪ 절 다른 곳(401 안내)에만 있는 경우
+  assert.throws(() => checkRollbackSection(wrap('- 되돌리기: Vercel Instant Rollback 으로 직전 정상 배포를 고른다(사람).')));
+  // 소절이 없는 경우
+  assert.throws(() => checkRollbackSection('## ⑪ x\n\n- 되돌리기: DEPLOY.md Instant Rollback 직전 정상 배포\n'));
+});
+
+test("(5) 소절의 '되돌리기:' 줄에 직전 정상 배포가 있다", () => {
+  assert.equal(checkRollbackLine(doc), true);
+  const wrap = (body) => `### (5) 되돌리기\n\n${body}\n\n## 다음\n\n- 되돌리기: 직전 정상 배포\n`;
+  assert.throws(() => checkRollbackLine(wrap('- 되돌리기: Vercel Instant Rollback 으로 이전 배포로 되돌린다(DEPLOY.md).')));
+  assert.throws(() => checkRollbackLine(wrap('- 직전 정상 배포를 고른다.')));
+  assert.equal(checkRollbackLine(wrap('- 되돌리기: DEPLOY.md 처럼 직전 정상 배포를 고른다.')), true);
+});
+
 test('기존 예시 마커가 그대로 1개씩 있다', () => {
   for (const name of ['success', 'failed', 'conflict-response']) {
     const n = doc.split(`<!-- example:${name} -->`).length - 1;
