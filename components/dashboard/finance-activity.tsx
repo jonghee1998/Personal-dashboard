@@ -1,9 +1,10 @@
 import {useState} from 'react';
 import {ChevronDown,Search} from 'lucide-react';
-import {categoryGroups,cycleAmountLabel,cycleGroups,detailRows,installmentLabel,isAggregateWithoutDetail,koreanDate,memoSearch} from '@/lib/finance-view';
+import {categoryGroups,cycleAmountLabel,cycleBasisNote,cycleGroups,detailRows,installmentLabel,isAggregateWithoutDetail,koreanDate,memoSearch} from '@/lib/finance-view';
 import {paymentTime} from '@/lib/transaction-time';
 import type {MemoEditorProps,MemoPlace} from './finance-tab';
 import type {Item} from './use-dashboard-data';
+import type {PlannedLine} from '@/lib/card-bill';
 import TransactionMemoEditor from './transaction-memo-editor';
 
 export const won=(amount:number|null)=>amount===null?'미확인':amount.toLocaleString('ko-KR')+'원';
@@ -48,19 +49,20 @@ function TransactionRow({item,place,editor,onSelect}:{
  </article>;
 }
 
-function ExpenseGroup({title,subtitle,amount,amountNote,registered,emptyMessage,ratio,open,toggle,more,toggleMore,items,place,editor}:{
+function ExpenseGroup({title,subtitle,amount,amountNote,basisNote,emptyMessage,ratio,open,toggle,more,toggleMore,items,planned=[],place,editor}:{
  title:string;
  subtitle:string;
  amount:string;
  amountNote?:string;
  ratio:number;
- registered?:boolean;
+ basisNote?:string;
  emptyMessage?:string;
  open:boolean;
  toggle:()=>void;
  more:boolean;
  toggleMore:()=>void;
  items:Item[];
+ planned?:readonly PlannedLine[];
  place:'monthly'|'category';
  editor:MemoEditorProps;
 }){
@@ -71,12 +73,18 @@ function ExpenseGroup({title,subtitle,amount,amountNote,registered,emptyMessage,
        <span className="financeGroupAmount">
          <b>{amount}</b>
          {amountNote&&<small>{amountNote}</small>}
-         {registered&&<small>등록 내역 기준</small>}
+         {basisNote&&<small>{basisNote}</small>}
        </span>
        <ChevronDown size={16} aria-hidden="true"/>
      </span>
      <span className="financeGroupTrack" aria-hidden="true"><span style={{width:Math.min(100,Math.max(0,ratio*100))+'%'}}/></span>
    </button>
+   {open&&planned.length>0&&<ul className="financePlannedLines" aria-label={title+' 정해진 돈'}>
+     {planned.map((line,index)=><li key={index}>
+       <div><span>{line.title}</span><small>{line.note}</small></div>
+       <strong>{won(line.amount)}</strong>
+     </li>)}
+   </ul>}
    {open&&items.length>0&&<div className="financeGroupItems">
      {items.slice(0,more?items.length:PAGE_SIZE).map(item=><TransactionRow key={item.id} item={item} place={place} editor={editor}/>)}
      {items.length>PAGE_SIZE&&<button type="button" className="financeAction" onClick={toggleMore}>
@@ -85,6 +93,12 @@ function ExpenseGroup({title,subtitle,amount,amountNote,registered,emptyMessage,
    </div>}
    {open&&emptyMessage&&<p className="empty">{emptyMessage}</p>}
  </div>;
+}
+
+/** 월별 줄 금액 아래 기준 문구. 진행 중 주기에 정해진 돈이 없으면 따로 적지 않는다. */
+function monthlyBasisNote(group:ReturnType<typeof cycleGroups<Item>>[number]){
+ if(group.basis==='estimate'&&!group.plannedTotal) return group.live||group.total===null?undefined:'승인 내역 기준';
+ return cycleBasisNote(group)??undefined;
 }
 
 const toggleKey=(keys:string[],key:string)=>keys.includes(key)?keys.filter(value=>value!==key):[...keys,key];
@@ -144,8 +158,8 @@ export default function FinanceActivity({transactions,cycles,editor,query,setQue
          amountNote={empty&&!group.live?'(등록 내역 0건)':group.installmentTotal===null?undefined:`(할부 ${won(group.installmentTotal)})`}
          ratio={(group.total??0)/maxCycle} open={open} toggle={()=>setToggledCycles(keys=>toggleKey(keys,key))}
          more={moreCycles.includes(key)} toggleMore={()=>setMoreCycles(keys=>toggleKey(keys,key))}
-         items={group.items} place="monthly" editor={editor}
-         registered={group.total!==null&&!group.live} emptyMessage={empty&&group.live?'등록 내역 0건':undefined}/>;
+         items={group.basis==='confirmed'?group.statementLines:group.items} planned={group.planned} place="monthly" editor={editor}
+         basisNote={monthlyBasisNote(group)} emptyMessage={empty&&group.live?'등록 내역 0건':undefined}/>;
      })}
    </section>
 

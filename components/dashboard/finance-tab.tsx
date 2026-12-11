@@ -4,7 +4,7 @@ import type {Item,useDashboardData} from './use-dashboard-data';
 import {card} from './dashboard-display';
 import DailySpending from './daily-spending';
 import {subscriptionDisplay} from '@/lib/dashboard-display';
-import {cycleGroups,cycleSummary} from '@/lib/finance-view';
+import {cycleGroups,cycleHeading,cycleSummary} from '@/lib/finance-view';
 import FinanceActivity,{won} from './finance-activity';
 
 const toggleCategoryKey=(keys:string[],key:string)=>keys.includes(key)?keys.filter(value=>value!==key):[...keys,key];
@@ -76,10 +76,11 @@ export default function FinanceTab({
  return <main>
   <div className="financeSummary">
     <section className="panel financeCycle">
-      <h2>이번 결제 주기 사용액</h2>
+      <h2>{cycleHeading(summary.basis)}</h2>
       <strong className="financeCycleTotal">{won(summary.total)}</strong>
       {summary.status==='ok'&&<p className="financeCycleSplit">(일시불 {won(summary.lumpTotal)} · 할부 {won(summary.installmentTotal)})</p>}
       <p>{summary.cycle.payMonth}월 21일 결제 예정 · 주기 마감까지 {summary.daysLeft}일</p>
+      {summary.upcomingConfirmed!==null&&<p className="financeCycleUpcoming">{Number(summary.prevPayDate.slice(5,7))}월 21일 결제 확정 {won(summary.upcomingConfirmed)}</p>}
       {coverageDay&&coverageDay<today&&<p>{Number(coverageDay.slice(5,7))}.{Number(coverageDay.slice(8,10))}까지 확인</p>}
       {summary.status==='no_coverage'&&<p>수집 범위 없음</p>}
       {summary.status==='amount_missing'&&<p>금액 미등록 거래 {summary.missingCount}건</p>}
@@ -91,7 +92,7 @@ export default function FinanceTab({
           ? <p>지난 주기 등록 내역 없음</p>
           : <p>지난 주기 같은 날 {won(summary.prevSameDayTotal)}
               {emptyPrevious&&' (등록 내역 0건)'}
-              {summary.prevSameDayTotal!==null&&<small>등록 내역 기준</small>}
+              {summary.prevSameDayTotal!==null&&<small>같은 날 예상 기준</small>}
               {summary.prevSameDayTotal===null&&summary.countedThrough&&summary.prevStatus==='amount_missing'&&' · 금액 미등록'}
             </p>}
       </div>

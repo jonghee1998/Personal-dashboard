@@ -321,8 +321,9 @@ async function checkTabContent(page, id) {
       expect(coordinates.every((x, i) => Number.isFinite(x) && (i === 0 || x > coordinates[i - 1]))).toBe(true);
     }
     await expect(cycle).toContainText('결제 예정');
-    await expect(cycle.locator('.financeCycleTotal')).toHaveText(formatWon(57000));
-    await expect(cycle.locator('.financeCycleSplit')).toContainText(`할부 ${formatWon(30000)}`);
+    await expect(cycle.getByRole('heading', {name: '이번 결제 주기 예상액', exact: true})).toBeVisible();
+    await expect(cycle.locator('.financeCycleTotal')).toHaveText(formatWon(37000));
+    await expect(cycle.locator('.financeCycleSplit')).toContainText(`할부 ${formatWon(10000)}`);
     await expect(cycle.getByText('지난 주기 등록 내역 없음', {exact: true})).toBeVisible();
     await expect(cycle.getByText('지난 주기 비교 없음', {exact: true})).toBeVisible();
     await expect(cycle.locator('progress')).toHaveCount(0);
@@ -494,7 +495,7 @@ async function checkTabInteractions(browser) {
     const toggles = section.locator('.financeGroupToggle');
     await expect(toggles).toHaveCount(6);
     await expect(toggles.first()).toHaveAttribute('aria-expanded', 'true');
-    await expect(toggles.first()).toContainText('(할부 30,000원)'); // pii-allow 합성 금액
+    await expect(toggles.first()).toContainText('(할부 10,000원)'); // pii-allow 합성 금액 (3개월 할부의 이번 회차분)
     await expect(monthlyRow(page, FIXTURE_TEXT.installment).locator('.financeInstallment')).toHaveText('(할부 3개월)');
     await expect(monthlyRow(page, FIXTURE_TEXT.undatedMerchant)).toHaveCount(0);
     await captureFinanceState(page, 'finance-monthly-open-390.png');
@@ -690,7 +691,7 @@ async function checkTabInteractions(browser) {
 
   await run('홈 결제 주기 카드 금액 = 금융 탭 카드 금액', async page => {
     const home = page.locator('button.homeCycleCard .homeCycleTotal');
-    await expect(home).toHaveText(`${(57000).toLocaleString('ko-KR')}원`);
+    await expect(home).toHaveText(`${(37000).toLocaleString('ko-KR')}원`);
     const amount = await home.textContent();
     await page.locator('button.homeCycleCard').click();
     await expect(page.locator('nav.bottom button.active')).toHaveText('금융');

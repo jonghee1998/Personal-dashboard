@@ -1,6 +1,6 @@
 import type {Dispatch,SetStateAction} from 'react';
 import type {Item,useDashboardData} from './use-dashboard-data';
-import {cycleSummary} from '@/lib/finance-view';
+import {cycleHeading,cycleSummary} from '@/lib/finance-view';
 import {won} from './finance-activity';
 
 type Props={
@@ -45,11 +45,12 @@ export default function HomeTab({
    </button>
  </article>;
  return <main>
-  <button type="button" className="panel homeCycleCard" onClick={openFinance} aria-label={'이번 결제 주기 사용액 '+won(summary.total)+', 금융 탭으로 이동'}>
-    <span className="homeCycleHeading"><span>이번 결제 주기 사용액</span><Icon d={ICON.chevron}/></span>
+  <button type="button" className="panel homeCycleCard" onClick={openFinance} aria-label={cycleHeading(summary.basis)+' '+won(summary.total)+', 금융 탭으로 이동'}>
+    <span className="homeCycleHeading"><span>{cycleHeading(summary.basis)}</span><Icon d={ICON.chevron}/></span>
     <strong className="homeCycleTotal">{won(summary.total)}</strong>
     {summary.status==='ok'&&<small className="homeCycleSplit">(일시불 {won(summary.lumpTotal)} · 할부 {won(summary.installmentTotal)})</small>}
     <small className="homeCycleMeta">{summary.cycle.payMonth}월 21일 결제 예정 · 주기 마감까지 {summary.daysLeft}일</small>
+    {summary.upcomingConfirmed!==null&&<small className="homeCycleMeta">{Number(summary.prevPayDate.slice(5,7))}월 21일 결제 확정 {won(summary.upcomingConfirmed)}</small>}
   </button>
   <section className="panel taskPanel">
     <div className="sectionTitle taskPanelHeader"><h2>오늘 할 일</h2>

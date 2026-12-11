@@ -4,6 +4,7 @@ import ArchitectureScreen,{ArchitectureIcon} from '@/components/architecture-scr
 import {visibleDashboardItem} from '@/lib/dashboard-visibility';
 import {dashboardTimestamp} from '@/lib/dashboard-display';
 import {monitoredSources,registeredCoverageDay,seoulDay} from '@/lib/dashboard-freshness';
+import {isStatementLine} from '@/lib/card-bill';
 import {useDashboardData} from '@/components/dashboard/use-dashboard-data';
 import type {Item} from './use-dashboard-data';
 import HomeTab from './home-tab';
@@ -82,7 +83,8 @@ export default function DashboardShell(){
  const memoEditor={...memo,savingMemoIds,startMemo,cancelMemo,setMemoDraft,saveMemo};
  const now=new Date();
  const today=seoulDay(now)!;
- const coverageDay=registeredCoverageDay(syncHealth.transactions?.last_source_at??null,transactions.map(x=>x.event_date),now);
+ // 명세서 줄(청구 기준)의 날짜는 승인 수집 범위가 아니라서 뺀다.
+ const coverageDay=registeredCoverageDay(syncHealth.transactions?.last_source_at??null,transactions.filter(x=>!isStatementLine(x)).map(x=>x.event_date),now);
  const currentMonth=today.slice(0,7);
  const initialDate=coverageDay?.slice(0,7)===currentMonth?coverageDay:today;
  useEffect(()=>{

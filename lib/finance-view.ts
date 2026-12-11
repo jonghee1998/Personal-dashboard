@@ -1,5 +1,8 @@
-import {seoulDay} from './dashboard-freshness.ts';
 import {paymentTime} from './transaction-time.ts';
+import {addDays, billingCycle, dateAt, dayNumber, earlier, installmentInfo, koreanDate} from './billing-cycle.ts';
+import {estimateBill, isStatementLine, splitBillLines, statementInstallmentTotal, statementLineType, statementsByMonth, type PlannedLine, type Statement, type StatementLineType} from './card-bill.ts';
+
+export {billingCycle, installmentInfo, koreanDate};
 
 type FinanceTransaction = {
   title: string;
@@ -11,55 +14,12 @@ type FinanceTransaction = {
 };
 type CycleStatus = 'ok' | 'no_coverage' | 'amount_missing' | 'no_history';
 
-const DAY_MS = 86_400_000;
-const dateAt = (year: number, month: number, day: number) =>
-  new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
-const dayNumber = (date: string) => Date.parse(date) / DAY_MS;
-const addDays = (date: string, days: number) =>
-  new Date((dayNumber(date) + days) * DAY_MS).toISOString().slice(0, 10);
-const earlier = (a: string, b: string) => a < b ? a : b;
-
-export function koreanDate(value: string | Date): string {
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?:$|[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$)/.test(value)) {
-    return value.slice(0, 10);
-  }
-  const day = seoulDay(value);
-  if (!day) throw new RangeError('Invalid finance date');
-  return day;
-}
-
-export function billingCycle(date: string | Date) {
-  const [year, month, day] = koreanDate(date).split('-').map(Number);
-  const paymentMonth = month + Number(day >= 9);
-  const payDate = dateAt(year, paymentMonth, 21);
-  return {
-    payMonth: Number(payDate.slice(5, 7)),
-    start: dateAt(year, paymentMonth - 1, 9),
-    end: dateAt(year, paymentMonth, 8),
-    payDate,
-  };
-}
-
-export function installmentInfo(tx: FinanceTransaction) {
-  const m = tx.metadata ?? {};
-  const flags = [m.is_installment, m.installment];
-  const flagged = flags.some(v => v === true || v === 1 || typeof v === 'string' && /^(true|yes|y|1)$/i.test(v.trim()));
-  const months = [m.installment_months, m.installment_total_months, m.installment_count, m.total_installments]
-    .map(Number).find(v => Number.isFinite(v) && v > 1);
-  const fields = [tx.category, tx.title, tx.description, m.payment_type, m.payment_method, m.payment_plan,
-    m.installment_type, m.installment, m.installment_info];
-  const installment = flagged || months !== undefined || fields.some(v => typeof v === 'string'
-    && !/^(일시불|single|lump.sum|false|no|0)$/i.test(v.trim())
-    && (/할부|installment/i.test(v) || /\b\d+\s*\/\s*\d+\s*회차\b/.test(v)));
-  if (!installment) return {installment, months: null};
-
-  const textMonths = fields.filter(v => typeof v === 'string')
-    .map(v => Number(v.match(/(\d+)\s*개월|\d+\s*\/\s*(\d+)\s*회차/)?.slice(1).find(Boolean)))
-    .find(v => Number.isFinite(v) && v > 1);
-  return {installment, months: months ?? textMonths ?? null};
-}
-
 export function installmentLabel(tx: FinanceTransaction) {
+  if (isStatementLine(tx)) {
+    const {installment_no: no, installment_total: of} = tx.metadata;
+    if (statementLineType(tx) === 'installment') return Number(of) > 1 && Number(no) >= 1 ? `(할부 ${Number(no)}/${Number(of)}회차)` : '(할부)';
+    return ({lump: '(일시불)', overseas: '(해외)', transit: '(교통)', fee: '(수수료)', adjustment: '(조정)'} as const)[statementLineType(tx) as Exclude<StatementLineType, 'installment'>];
+  }
   const {installment, months} = installmentInfo(tx);
   if (!installment) return '(일시불)';
   return months === null ? '(할부)' : `(할부 ${months}개월)`;
@@ -88,7 +48,8 @@ export function isAggregateWithoutDetail(tx: FinanceTransaction) {
 }
 
 function datedRows<T extends FinanceTransaction>(transactions: readonly T[]) {
-  return transactions.flatMap(tx => tx.event_date ? [{tx, date: koreanDate(tx.event_date)}] : []);
+  // 명세서 줄은 승인이 아니라 청구 기준 표현이라 일별·주기 승인 집계에 섞지 않는다(card-bill.ts).
+  return transactions.flatMap(tx => tx.event_date && !isStatementLine(tx) ? [{tx, date: koreanDate(tx.event_date)}] : []);
 }
 
 function historyStart(rows: readonly {date: string}[]) {
@@ -103,46 +64,87 @@ function countedEnd(cycle: ReturnType<typeof billingCycle>, today: string, cover
   return coverageDay && coverageDay >= cycle.start ? earlier(earlier(today, coverageDay), cycle.end) : null;
 }
 
-function cycleAmounts(items: readonly FinanceTransaction[], unavailable?: 'no_history' | 'no_coverage') {
-  let lumpTotal = 0;
-  let installmentTotal = 0;
-  let missingCount = 0;
-  for (const item of items) {
-    if (item.amount === null) missingCount++;
-    else if (installmentInfo(item).installment) installmentTotal += item.amount;
-    else lumpTotal += item.amount;
+export type BillBasis = 'confirmed' | 'estimate';
+
+/**
+ * 결제월 하나의 청구 금액. 명세서가 있으면 확정(결제예정금액), 없으면 예상(정해진 돈 + through 까지의 새 결제).
+ * unavailable 은 예상에만 적용한다(명세서 확정액은 승인 수집 범위와 상관없다).
+ */
+function cycleBill<T extends FinanceTransaction>(
+  cycle: ReturnType<typeof billingCycle>, approvals: readonly T[], statements: ReadonlyMap<string, Statement<T>>,
+  through: string | null, unavailable?: 'no_history' | 'no_coverage',
+) {
+  const month = cycle.payDate.slice(0, 7);
+  const statement = statements.get(month) ?? null;
+  if (statement) {
+    const installmentTotal = statementInstallmentTotal(statement);
+    return {
+      basis: 'confirmed' as BillBasis, status: 'ok' as CycleStatus, total: statement.total as number | null,
+      lumpTotal: statement.total - installmentTotal as number | null, installmentTotal: installmentTotal as number | null,
+      missingCount: 0, plannedTotal: null as number | null, freshTotal: null as number | null,
+      planned: [] as PlannedLine[], statement: statement as Statement<T> | null,
+    };
   }
-  const status: CycleStatus = unavailable ?? (missingCount ? 'amount_missing' : 'ok');
-  if (status !== 'ok') return {status, total: null, lumpTotal: null, installmentTotal: null, missingCount};
-  return {status, total: lumpTotal + installmentTotal, lumpTotal, installmentTotal, missingCount};
+  const empty = (status: CycleStatus, missingCount = 0) => ({
+    basis: 'estimate' as BillBasis, status, total: null, lumpTotal: null, installmentTotal: null, missingCount,
+    plannedTotal: null, freshTotal: null, planned: [] as PlannedLine[], statement: null,
+  });
+  if (unavailable || through === null) return empty(unavailable ?? 'no_coverage');
+  const estimate = estimateBill(month, approvals, statements, through);
+  if (estimate.missingCount) return empty('amount_missing', estimate.missingCount);
+  return {
+    basis: 'estimate' as BillBasis, status: 'ok' as CycleStatus, total: estimate.total as number | null,
+    // 화면의 '(일시불 X · 할부 Y)' 가 합계와 맞도록 일시불 = 합계 - 할부(정기결제·교통비 평균 포함).
+    lumpTotal: estimate.total - estimate.installmentTotal as number | null, installmentTotal: estimate.installmentTotal as number | null,
+    missingCount: 0, plannedTotal: estimate.plannedTotal as number | null, freshTotal: estimate.freshTotal as number | null,
+    planned: estimate.planned, statement: null as Statement<T> | null,
+  };
 }
 
-export function cycleSummary(transactions: readonly FinanceTransaction[], today: string | Date, coverageDay: string | null) {
+function billInputs<T extends FinanceTransaction>(transactions: readonly T[], billLines: readonly T[]) {
+  const split = splitBillLines(transactions);
+  return {approvals: split.approvals, statements: statementsByMonth([...split.billLines, ...billLines])};
+}
+
+/**
+ * 이번 결제월 청구 예상(또는 확정)과 지난 결제월 비교.
+ * transactions 에 명세서 줄이 섞여 있어도 되고(알아서 나눈다), billLines 로 따로 넘겨도 된다.
+ */
+export function cycleSummary<T extends FinanceTransaction>(
+  transactions: readonly T[], today: string | Date, coverageDay: string | null, billLines: readonly T[] = [],
+) {
   const todayDate = koreanDate(today);
   const cycle = billingCycle(todayDate);
   const countedThrough = countedEnd(cycle, todayDate, coverageDay);
-  const rows = datedRows(transactions);
-  const current = countedThrough
-    ? cycleAmounts(rowsBetween(rows, cycle.start, countedThrough))
-    : cycleAmounts([], 'no_coverage');
+  const {approvals, statements} = billInputs(transactions, billLines);
+  const rows = datedRows(approvals);
+  const current = cycleBill(cycle, approvals, statements, countedThrough);
 
   const prev = billingCycle(addDays(cycle.start, -1));
   const first = historyStart(rows);
-  const hasHistory = first !== null && prev.start >= first;
-  const prevCovered = coverageDay !== null && coverageDay >= prev.end;
-  const previous = !hasHistory ? cycleAmounts([], 'no_history')
-    : !prevCovered ? cycleAmounts([], 'no_coverage') : cycleAmounts(rowsBetween(rows, prev.start, prev.end));
-  let prevSameDayTotal = null;
-  if (hasHistory && prevCovered && countedThrough) {
+  const prevMonth = prev.payDate.slice(0, 7);
+  const prevConfirmed = statements.has(prevMonth);
+  const hasHistory = prevConfirmed || first !== null && prev.start >= first;
+  const prevCovered = prevConfirmed || coverageDay !== null && coverageDay >= prev.end;
+  const previous = cycleBill(prev, approvals, statements, prev.end,
+    !hasHistory ? 'no_history' : !prevCovered ? 'no_coverage' : undefined);
+  // 지난 결제월 같은 날: 그날 화면에 보였을 예상액(지난달 명세서가 오기 전 기준).
+  let prevSameDayTotal: number | null = null;
+  if (hasHistory && prevCovered && countedThrough && (first !== null && prev.start >= first)) {
     const elapsed = dayNumber(countedThrough) - dayNumber(cycle.start);
     const compareEnd = earlier(addDays(prev.start, elapsed), prev.end);
-    prevSameDayTotal = cycleAmounts(rowsBetween(rows, prev.start, compareEnd)).total;
+    const estimate = estimateBill(prevMonth, approvals, statements, compareEnd);
+    prevSameDayTotal = estimate.missingCount ? null : estimate.total;
   }
 
   return {
     cycle,
     ...current,
     prevStatus: previous.status,
+    prevBasis: previous.basis,
+    prevPayDate: prev.payDate,
+    // 지난 주기 명세서가 왔고 아직 결제일 전이면 카드에 '12월 21일 결제 확정 N원'을 함께 보인다.
+    upcomingConfirmed: previous.basis === 'confirmed' && todayDate <= prev.payDate ? previous.total : null,
     countedThrough,
     daysLeft: dayNumber(cycle.end) - dayNumber(todayDate),
     prevSameDayTotal,
@@ -157,10 +159,11 @@ function shortDate(date: string) {
 }
 
 export function cycleGroups<T extends FinanceTransaction>(
-  transactions: readonly T[], today: string | Date, coverageDay: string | null, n = 6,
+  transactions: readonly T[], today: string | Date, coverageDay: string | null, n = 6, billLines: readonly T[] = [],
 ) {
   const todayDate = koreanDate(today);
-  const rows = datedRows(transactions);
+  const {approvals, statements} = billInputs(transactions, billLines);
+  const rows = datedRows(approvals);
   const first = historyStart(rows);
   let cycle = billingCycle(todayDate);
   return Array.from({length: n}, (_, index) => {
@@ -172,11 +175,17 @@ export function cycleGroups<T extends FinanceTransaction>(
           : coverageDay === null || coverageDay < cycle.end ? 'no_coverage' : undefined;
     const items = end && unavailable !== 'no_coverage' ? rowsBetween(rows, cycle.start, end) : [];
     items.sort((a, b) => (b.amount ?? -Infinity) - (a.amount ?? -Infinity));
-    const {status, total, installmentTotal, missingCount} = cycleAmounts(items, unavailable);
+    const bill = cycleBill(cycle, approvals, statements, end, unavailable);
+    const statementLines = [...(bill.statement?.lines ?? [])]
+      .sort((a, b) => (b.amount ?? -Infinity) - (a.amount ?? -Infinity));
     const group = {
       label: `${cycle.payMonth}월 결제`,
       range: `${shortDate(cycle.start)} – ${shortDate(cycle.end)}`,
-      status, total, installmentTotal, missingCount, live, items,
+      payMonth: cycle.payDate.slice(0, 7),
+      status: bill.status, total: bill.total, installmentTotal: bill.installmentTotal, missingCount: bill.missingCount,
+      basis: bill.basis, plannedTotal: bill.plannedTotal, freshTotal: bill.freshTotal, planned: bill.planned,
+      statementLines, mismatch: bill.statement?.mismatch ?? false,
+      live, items,
     };
     cycle = billingCycle(addDays(cycle.start, -1));
     return group;
@@ -191,6 +200,19 @@ export function cycleAmountLabel(group: {status: CycleStatus; total: number | nu
   }
   if (group.status === 'amount_missing') return `미확인 · 금액 미등록 ${group.missingCount}건`;
   return group.total === null ? '미확인' : won(group.total);
+}
+
+/** 결제 주기 카드 제목: 명세서가 있으면 확정액, 없으면 예상액. */
+export function cycleHeading(basis: BillBasis) {
+  return basis === 'confirmed' ? '이번 결제 주기 확정액' : '이번 결제 주기 예상액';
+}
+
+/** 월별 줄 금액 아래 설명: 확정이면 명세서 기준, 예상이면 정해진 돈·새 결제 나눔. */
+export function cycleBasisNote(group: {basis: BillBasis; status: CycleStatus; plannedTotal: number | null; freshTotal: number | null; mismatch: boolean}) {
+  const won = (value: number) => value.toLocaleString('ko-KR') + '원';
+  if (group.basis === 'confirmed') return group.mismatch ? '확정 · 명세서 (상세 합계 다름)' : '확정 · 명세서';
+  if (group.status !== 'ok' || group.plannedTotal === null || group.freshTotal === null) return null;
+  return group.plannedTotal ? `예상 · 정해진 돈 ${won(group.plannedTotal)} + 새 결제 ${won(group.freshTotal)}` : '예상 · 승인 내역 기준';
 }
 
 function summarizeDay<T extends FinanceTransaction>(items: readonly T[], covered: boolean) {
@@ -248,7 +270,7 @@ export const manwon = (value: number) => `${Number((value / 10_000).toFixed(1))}
 export function memoSearch<T extends FinanceTransaction>(transactions: readonly T[], query: string) {
   const normalize = (text: string) => text.replace(/\s+/g, '').toLowerCase();
   const needle = normalize(query);
-  const items = needle ? transactions.filter(({metadata}) =>
+  const items = needle ? transactions.filter(tx => !isStatementLine(tx)).filter(({metadata}) =>
     typeof metadata.memo === 'string' && normalize(metadata.memo).includes(needle)) : [];
   return {items, total: items.reduce((sum, item) => sum + (item.amount ?? 0), 0)};
 }
@@ -276,6 +298,7 @@ export function chartPath(points: readonly {x: number; y: number}[], w: number, 
 export function categoryGroups<T extends FinanceTransaction & {category?: string | null}>(items: readonly T[]) {
   const groups = new Map<string, {items: T[]; total: number; count: number}>();
   for (const item of items) {
+    if (isStatementLine(item)) continue;
     const category = item.category?.trim() || '기타';
     const group = groups.get(category) ?? {items: [], total: 0, count: 0};
     group.items.push(item);
