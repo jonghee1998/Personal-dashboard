@@ -1,0 +1,183 @@
+// docs/INGEST_V2.md ⑪ 전환 확인 절차(9단계, 운영자)의 필수 내용을 확인한다.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {apiIngestCases} from '../scripts/screens/api-ingest.mjs';
+
+/** tests/ops-docs-consistency.test.mjs 의 integerPhases 와 같은 기준(테스트 파일을 import 하면 그 테스트가 다시 돌므로 복제). */
+const integerPhases = (roadmap) => {
+  const list = (roadmap.phases || []).filter((p) => /^\d+$/.test(String(p.id)));
+  assert.ok(list.length > 0, 'docs/roadmap.json: 정수 단계 없음');
+  return list;
+};
+
+const doc = readFileSync(new URL('../docs/INGEST_V2.md', import.meta.url), 'utf8');
+
+const HEADING = /^## ⑪ 전환 확인 절차.*$/gm;
+
+/** ⑪ 제목부터 다음 '## ' 제목 또는 파일 끝까지 */
+const section = () => {
+  const start = doc.search(/^## ⑪ 전환 확인 절차/m);
+  assert.ok(start >= 0, '⑪ 제목이 없음');
+  const rest = doc.slice(start);
+  const next = rest.slice(1).search(/^## /m);
+  return next < 0 ? rest : rest.slice(0, next + 1);
+};
+
+/** 줄 머리(앞의 '|'·'-'·'*'·공백 제외)가 mark 로 시작하는 줄들 */
+const itemLines = (mark) =>
+  section().split('\n').filter((line) => line.replace(/^[|\-*\s]+/, '').startsWith(mark));
+
+test('⑪ 제목이 정확히 1개이고 ⑩ 뒤에 있다', () => {
+  assert.equal((doc.match(HEADING) || []).length, 1);
+  const s10 = doc.search(/^## ⑩/m);
+  const s11 = doc.search(/^## ⑪ 전환 확인 절차/m);
+  assert.ok(s10 >= 0, '⑩ 제목이 없음');
+  assert.ok(s11 > s10, '⑪ 이 ⑩ 뒤에 있지 않음');
+});
+
+test('⑪ 절에 필수 용어가 모두 있다', () => {
+  const s = section();
+  for (const word of [
+    'idempotent', 'RUN_ID_CONFLICT', 'RUN_ID_MISMATCH', 'metadata.run_id', 'CONCURRENT_CHANGE',
+    'Production integrity conflict', 'Server not configured', 'failed', '400', '401', '422', '503',
+    '/api/sync-runs', '12단계에서 제거', 'DEPLOY.md', '⑥',
+  ]) assert.ok(s.includes(word), `⑪ 절에 '${word}' 가 없음`);
+});
+
+test('⑪ 절: 별도 보고·/api/sync-runs 는 제거됨, 옛 report 기록과의 409 설명은 남음', () => {
+  const lines = section().split('\n');
+  const mentions = lines.filter((l) => l.includes('/api/sync-runs'));
+  assert.ok(mentions.length >= 1, "⑪ 절에 '/api/sync-runs' 언급이 없음");
+  for (const l of mentions) {
+    assert.ok(/제거|옛|되돌리기/.test(l), `'/api/sync-runs' 를 현재 경로처럼 쓰는 줄: ${l}`);
+    assert.ok(!/다시 켠다|보고한다/.test(l), `'/api/sync-runs' 보고를 켜라는 줄: ${l}`);
+  }
+  assert.ok(
+    lines.some((l) => l.includes("'report'") && l.includes('409 RUN_ID_CONFLICT')),
+    "⑪ 절에 기존 'report' 기록과 키가 겹치면 409 RUN_ID_CONFLICT 라는 줄이 없음",
+  );
+  assert.ok(
+    lines.some((l) => l.includes('되돌리기') && l.includes('Instant Rollback')),
+    '⑪ 절 되돌리기가 Vercel Instant Rollback 을 안내하지 않음',
+  );
+  assert.ok(!lines.some((l) => l.includes('v1 본문으로 되돌')), '⑪ 절에 v1 본문으로 되돌리는 절차가 남아 있음');
+});
+
+test('도입부·① 는 v2 전용과 410 을 설명한다', () => {
+  const head = doc.slice(0, doc.search(/^## ②/m));
+  for (const word of ['v2 전용', '12단계에서 v1 제거', '410', 'v1 ingest removed', 'send version 2'])
+    assert.ok(head.includes(word), `도입부·① 에 '${word}' 가 없음`);
+  assert.ok(!head.includes('그 전까지 피클AI 는 v1'), '도입부에 옛 상태 줄이 남아 있음');
+});
+
+test('도입부·① 는 카드 문자(card_sms, ⑫) 예외를 적고 v2 본문만 받는다고 단정하지 않는다', () => {
+  const head = doc.slice(0, doc.search(/^## ②/m));
+  for (const word of ['card_sms', '⑫']) assert.ok(head.includes(word), `도입부·① 에 '${word}' 가 없음`);
+  for (const line of head.split('\n')) {
+    if (line.includes('본문만 받는다')) {
+      assert.ok(line.includes('card_sms'), `카드 문자 예외 없이 '본문만 받는다' 고 단정하는 줄: ${line}`);
+    }
+  }
+  assert.ok(!head.includes('숫자 `version` 2 본문만 받는다'), "도입부·① 에 '숫자 `version` 2 본문만 받는다' 가 남음");
+  // 410 설명 근처(① 안)에 card_sms + version 2 혼합 → v2 스키마 422 가 적혀 있다
+  const s1 = head.slice(head.search(/^## ①/m));
+  const lines = s1.split('\n');
+  const i410 = lines.findIndex((l) => l.includes('410'));
+  assert.ok(i410 >= 0, '① 에 410 설명이 없음');
+  const near = lines.slice(Math.max(0, i410 - 2), i410 + 3).join('\n');
+  assert.ok(
+    near.split('\n').some((l) => l.includes('card_sms') && l.includes('version') && l.includes('422')),
+    '410 설명 근처에 card_sms 와 version 2 혼합 본문의 v2 스키마 422 설명이 없음',
+  );
+});
+
+test('ORCH_MANUAL 연결 관계 줄에 폰 단축어(card_sms)가 있다', () => {
+  const manual = readFileSync(new URL('../docs/ORCH_MANUAL.md', import.meta.url), 'utf8');
+  const line = manual.split('\n').find((l) => l.startsWith('연결 관계'));
+  assert.ok(line, "ORCH_MANUAL 에 '연결 관계' 줄이 없음");
+  assert.ok(line.includes('단축어') || line.includes('card_sms'), `연결 관계 줄에 단축어·card_sms 가 없음: ${line}`);
+});
+
+test('PM_HANDOFF 현재 상태 절에 #163·#164 가 있다', () => {
+  const handoff = readFileSync(new URL('../docs/PM_HANDOFF.md', import.meta.url), 'utf8');
+  const lines = handoff.split('\n');
+  const start = lines.findIndex((l) => l.trim() === '## 현재 상태');
+  assert.ok(start >= 0, "PM_HANDOFF 에 '## 현재 상태' 가 없음");
+  let end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
+  if (end < 0) end = lines.length;
+  const sec = lines.slice(start + 1, end).join('\n');
+  for (const pr of ['#163', '#164']) assert.ok(sec.includes(pr), `현재 상태 절에 '${pr}' 가 없음`);
+});
+
+test('roadmap 12단계는 done 이다', () => {
+  const roadmap = JSON.parse(readFileSync(new URL('../docs/roadmap.json', import.meta.url), 'utf8'));
+  const phase = integerPhases(roadmap).find((p) => String(p.id) === '12');
+  assert.ok(phase, 'roadmap phases 에 id 12 가 없음');
+  assert.equal(phase.status, 'done');
+});
+
+test('⑧ 근거는 삭제된 v1 테스트를 인수 근거로 쓰지 않는다', () => {
+  const start = doc.search(/^### ⑧ 근거/m);
+  assert.ok(start >= 0, '⑧ 근거 절이 없음');
+  const rest = doc.slice(start + '### '.length);
+  const end = rest.search(/^## /m);
+  const s = end < 0 ? rest : rest.slice(0, end);
+  assert.ok(s.includes('(가)') && s.includes('(아)'), '⑧ 근거 절을 제대로 자르지 못함');
+  for (const old of ['v1 정상 2행', 'v1 전용 경로에 v2 본문', 'screens ⓐ'])
+    assert.ok(!s.includes(old), `⑧ 근거에 삭제된 근거 '${old}' 가 남아 있음`);
+  for (const word of ['410', "grep -c '\\.upsert(' app/api/ingest/route.ts"])
+    assert.ok(s.includes(word), `⑧ 근거에 '${word}' 가 없음`);
+});
+
+test('ⓖ 판정 줄: 새 키 발급 전 원본 재전송 확인과 두 곳 동시 갱신', () => {
+  const lines = itemLines('ⓖ');
+  assert.equal(lines.length, 1, `ⓖ 로 시작하는 줄이 ${lines.length}개`);
+  for (const word of ['RUN_ID_CONFLICT', '원래', 'run.run_id', 'metadata.run_id'])
+    assert.ok(lines[0].includes(word), `ⓖ 줄에 '${word}' 가 없음`);
+});
+
+test('ⓓ 판정 줄: 배포 점검 전 본문 최상위 version 타입 확인', () => {
+  const lines = itemLines('ⓓ');
+  assert.equal(lines.length, 1, `ⓓ 로 시작하는 줄이 ${lines.length}개`);
+  for (const word of ['v1 ingest removed', '410', 'version', '숫자', 'api-ingest.mjs', '경우 k'])
+    assert.ok(lines[0].includes(word), `ⓓ 줄에 '${word}' 가 없음`);
+});
+
+test('ⓓ 판정 줄이 문자열 version 검사와 실제 소스 줄을 가리킨다', () => {
+  const stringVersionCase = apiIngestCases().find(({id}) => id === 'k');
+  assert.ok(stringVersionCase, '빌드된 앱 수신 검사에 경우 k가 없음');
+  assert.equal(stringVersionCase.body.version, '2');
+
+  const [line] = itemLines('ⓓ');
+  const citation = line?.match(/(\d+)행 `isIngestV2Body`, (\d+)행/);
+  assert.ok(citation?.[1] && citation?.[2], 'ⓓ 줄에 소스 인용 번호 두 개가 필요함');
+  const sourceLines = readFileSync(new URL('../lib/ingest-service.ts', import.meta.url), 'utf8').split('\n');
+  const versionLine = sourceLines[Number(citation[1]) - 1];
+  const removedLine = sourceLines[Number(citation[2]) - 1];
+  assert.match(versionLine ?? '', /isIngestV2Body/);
+  assert.match(versionLine ?? '', /version===2/);
+  assert.match(removedLine ?? '', /v1 ingest removed/);
+});
+
+test('ⓐ~ⓚ 판정 항목이 하나씩 있고 ⓖ 바로 다음 항목이 ⓗ 다', () => {
+  const marks = [...'ⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚ'];
+  for (const m of marks) assert.equal(itemLines(m).length, 1, `${m} 항목 수`);
+  const order = section().split('\n')
+    .map((line) => line.replace(/^[|\-*\s]+/, '').charAt(0))
+    .filter((c) => marks.includes(c));
+  assert.equal(order[order.indexOf('ⓖ') + 1], 'ⓗ');
+});
+
+test('⑪ 절에 운영 주소·토큰 모양 문자열이 없다', () => {
+  const s = section();
+  assert.doesNotMatch(s, /https:\/\//);
+  for (const word of ['supabase.co', 'vercel.app', 'eyJ']) assert.ok(!s.includes(word), `⑪ 절에 '${word}' 가 있음`);
+});
+
+test('기존 예시 마커가 그대로 1개씩 있다', () => {
+  for (const name of ['success', 'failed', 'conflict-response']) {
+    const n = doc.split(`<!-- example:${name} -->`).length - 1;
+    assert.equal(n, 1, `example:${name} 마커 수`);
+  }
+});
