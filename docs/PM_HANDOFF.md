@@ -50,7 +50,7 @@ _마지막 갱신: 2026-12-05 (12단계 검수 잔여 정리)_
 - ORCH_* 스위치 변경(사용자 몫).
 
 ## 결정한 것
-- 2026-12-11: 허브 엔진 `@engine-stable` 전환 — 옛 복사본 `scripts/orch/` 삭제, 호출 파일 13개(허브 `sync-engine`), CI의 doc-sync·pii-scan·screens-needed는 허브 엔진 액션. `impact-map.json`에 `uiPaths`(화면 파일, impeccable 필수)·`screensSkipPaths`(화면 무관 경로) 추가, 옛 '엔진 버전' 규칙 삭제. 동시 실행 `ORCH_PARALLEL`=2. 토큰은 사용자가 모든 저장소·만료 없음 토큰 하나로 통일(BOT_PAT).
+- 2026-12-11: 허브 엔진 `@engine-stable` 전환 — 옛 복사본 `scripts/orch/` 삭제, 호출 파일 13개(허브 `sync-engine`), CI의 doc-sync·pii-scan·screens-needed는 허브 엔진 액션. `impact-map.json`에 `uiPaths`(화면 파일, impeccable 필수)·`screensSkipPaths`(화면 무관 경로) 추가, 옛 '엔진 버전' 규칙 삭제. 동시 실행은 엔진 기본 2(변수 없음, 2.23.3). 토큰은 사용자가 모든 저장소·만료 없음 토큰 하나로 통일(BOT_PAT).
 - PM PR 자동 반영(2026-12-05, 엔진 2.11.0): PM이 올린 PR에는 라벨 `orch:pm`을 붙인다. CI 통과 + 그 커밋의 Codex 검수 지적 없음이면 엔진 `pm-merge`가 squash 반영한다. 운영 DB 마이그레이션·주문·매매 실행 코드가 든 PR은 건너뛰고 사람 반영 댓글을 남긴다.
 - 2026-12-03: 피클AI 전송 일정을 밤 22:00 → **매일 07:20**으로 바꿈(수집: 카드 거래 전날 22:00, 포인트·혜택·뉴스 07:00). 화면 '지연'은 08:00 기준(그 전엔 어제 원본도 정상) — `docs/INGEST_V2.md` ⑧. 구조 탭 맨 위 00 '수집 일정'에 데이터별 수집·반영 시각 표.
 - 공개 저장소다. 실데이터는 Supabase에만 둔다. AI는 운영 DB에 접근하지 않는다. 화면 구성은 유지하고 디자인은 바꿀 수 있다.
