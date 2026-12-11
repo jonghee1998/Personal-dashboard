@@ -1,18 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {apiIngestCases, judgeIngestCase, pagedBody, noVersionBody, truncatedJsonBody, v2Body, v2ConflictBody, failedExample, PAGED_ITEMS, V1_REMOVED_BODY} from '../scripts/screens/api-ingest.mjs';
+import {readFileSync} from 'node:fs';
+import {apiIngestCases, judgeIngestCase, pagedBody, noVersionBody, truncatedJsonBody, v2Body, v2ConflictBody, failedExample, PAGED_ITEMS, V1_REMOVED_BODY, cardSmsText, cardSmsResend} from '../scripts/screens/api-ingest.mjs';
 import {
   FAKE_TOKEN, FAKE_USER_ID, INGEST_RUN_OK, INGEST_RUN_COMMIT_FAIL, INGEST_RUN_PAGED, INGEST_RUN_REPLAY, INGEST_RUN_REPORT, INGEST_RUN_FAILED, PAGED_UPDATED_AT, FAKE_PAGE_ROWS,
   fakeCommitResponse, fakeReportRun, fakeExistingPage, fakeSupabaseResponse, startFakeSupabase,
 } from '../scripts/screens/api-auth.mjs';
 import {parseIngestV2} from '../lib/ingest-v2.ts';
 import {handleIngest, readAllPages} from '../lib/ingest-service.ts';
+import {parseSamsungCardSms, cardSmsFingerprint, cardSmsIngestBody, isCardSmsBody} from '../lib/card-sms.ts';
 
 const NOW = Date.parse('2026-01-02T00:00:00+09:00');
 const cases = Object.fromEntries(apiIngestCases().map(c => [c.id, c]));
 
-test('검사 목록 b~m(v1 경우 a 없음), run_id f3·f4·f5·f6·f7·f8', () => {
-  assert.deepEqual(apiIngestCases().map(c => c.id), ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm']);
+test('검사 목록 b~s(v1 경우 a 없음), run_id f3·f4·f5·f6·f7·f8', () => {
+  assert.deepEqual(apiIngestCases().map(c => c.id), ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's']);
+  // n~s: 카드 문자 본문. n 만 토큰 없음, p·q 는 같은 날짜 문자
+  assert.ok(!cases.n.headers.authorization);
+  for (const id of ['o', 'p', 'q', 'r', 's']) assert.equal(cases[id].headers.authorization, `Bearer ${FAKE_TOKEN}`, id);
+  assert.equal(cases.n.body.card_sms, cases.p.body.card_sms);
+  assert.equal(cases.q.body.card_sms, cardSmsResend(cases.p.body.card_sms));
+  assert.deepEqual(cases.r.body, {card_sms: cases.p.body.card_sms, version: 2});
+  assert.deepEqual(cases.s.body, {card_sms: cases.p.body.card_sms, memo: 'x'});
   // l: version 키 없는 옛 v1 모양, m: 인증된 깨진 JSON 문자열 원본
   assert.equal(cases.l.headers.authorization, `Bearer ${FAKE_TOKEN}`);
   assert.ok(!Object.hasOwn(cases.l.body, 'version'));
@@ -110,7 +119,7 @@ test('가짜 서버는 요청 본문과 응답 상태를 calls 에 기록', asyn
 // 가짜 서버 응답 함수를 그대로 쓰는 deps 로 handleIngest 를 돌려, 앱이 보낼 호출 기록(calls)을 만든 뒤 판정한다.
 // ctx.runs(Map) 를 넘기면 가짜 commit 이 f6 실행을 기억하고 readRun 이 그 기록을 돌려준다(f→g→h 를 같은 runs 로 차례 실행).
 // mapRow(선택): readRun 이 돌려줄 기록을 테스트 안에서만 바꾼다(가짜 서버 기본 동작은 그대로).
-async function simulate(c, runs, mapRow = row => row) {
+async function simulate(c, runs, mapRow = row => row, now = NOW) {
   const calls = [];
   const ctx = runs ? {runs} : {};
   const rpc = (path, body) => { const out = fakeSupabaseResponse('POST', path, '', 'application/json', body, ctx); calls.push({method: 'POST', path, query: '', body, status: out.status}); return out; };
@@ -129,7 +138,7 @@ async function simulate(c, runs, mapRow = row => row) {
     },
     commit: async args => { const out = rpc('/rest/v1/rpc/dashboard_ingest_commit', structuredClone(args)); return out.status === 200 ? {data: out.body, error: null} : {data: null, error: out.body}; },
   };
-  const out = await handleIngest(structuredClone(c.body), FAKE_USER_ID, NOW, deps);
+  const out = await handleIngest(structuredClone(c.body), FAKE_USER_ID, now, deps);
   // route 와 같은 변환(결정 D)
   let status, body, cacheControl = null;
   if (out.kind === 'v2failure') { status = 503; body = {error: 'Ingest unavailable'}; cacheControl = 'no-store'; }
@@ -432,4 +441,165 @@ test('f6: startFakeSupabase 로 HTTP commit 뒤 네 필터 GET 이 기록을 돌
     const g3 = await fetch(`${fake.url}/rest/v1/dashboard_sync_runs?${runQuery({run_id: INGEST_RUN_OK})}`);
     assert.equal(g3.status, 200); assert.deepEqual(await g3.json(), []);
   } finally { await fake.close(); }
+});
+
+// ---- 카드 문자 n~s ----
+// route 와 같은 순서(토큰 → JSON → isCardSmsBody → parseSamsungCardSms → cardSmsIngestBody → handleIngest)를 흉내 낸다.
+// 문자 날짜가 실제 '어제'라서 now 는 실제 시계를 쓴다(NOW 고정이면 collected_at 이 미래가 된다).
+async function simulateCard(c, runs) {
+  if (!c.headers.authorization) return {status: 401, bodyText: JSON.stringify({error: 'Unauthorized'}), cacheControl: null, calls: []};
+  const now = new Date();
+  let body = c.body;
+  if (isCardSmsBody(body)) {
+    const sms = parseSamsungCardSms(body.card_sms, now);
+    if (!sms.ok) return {status: 422, bodyText: JSON.stringify({error: 'Unrecognized card SMS', code: sms.code}), cacheControl: 'no-store', calls: []};
+    body = cardSmsIngestBody(sms.sms, now);
+  }
+  return simulate({...c, body}, runs, undefined, now.valueOf());
+}
+
+async function simulateCardAll() {
+  const runs = new Map();
+  const out = {runs};
+  for (const id of ['n', 'o', 'p', 'q', 'r', 's']) out[id] = await simulateCard(cases[id], runs);
+  return out;
+}
+
+test('n~s: route 흉내 관찰을 판정하면 모두 통과(p→q 차례, 같은 runs)', async () => {
+  const o = await simulateCardAll();
+  for (const id of ['n', 'o', 'p', 'q', 'r', 's']) assert.deepEqual(judgeIngestCase(cases[id], o[id]), [], id);
+  assert.equal(o.runs.size, 1);
+  assert.equal(countPath(o.p.calls, 'dashboard_ingest_commit'), 1);
+  assert.equal(countPath(o.q.calls, 'dashboard_ingest_commit'), 0);
+  assert.equal(JSON.parse(o.q.bodyText).run.run_id, o.p.calls.find(x => x.path.endsWith('dashboard_ingest_commit')).body.p_run.run_id);
+  assert.equal(o.r.calls.length, 0); assert.equal(o.s.calls.length, 0);
+  assert.equal(JSON.parse(o.o.bodyText).code, 'NOT_SAMSUNG_CARD');
+});
+
+test('n~s 판정: 어긋난 관찰은 실패', async () => {
+  const o = await simulateCardAll();
+  const commitCall = o.p.calls.find(x => x.path.endsWith('dashboard_ingest_commit'));
+  const withRow = f => o.p.calls.map(x => x === commitCall ? {...x, body: {...x.body, p_rows: [f(structuredClone(x.body.p_rows[0]))]}} : x);
+  const bad = [
+    ['n', {...o.n, status: 200}, 'n 200'],
+    ['n', {...o.n, calls: [{method: 'GET', path: '/rest/v1/dashboard_sync_runs'}]}, 'n 데이터 요청'],
+    ['o', {...o.o, status: 410, bodyText: JSON.stringify(V1_REMOVED_BODY)}, 'o 410'],
+    ['o', {...o.o, cacheControl: null}, 'o no-store 없음'],
+    ['o', {...o.o, bodyText: JSON.stringify({error: 'Unrecognized card SMS'})}, 'o code 없음'],
+    ['o', {...o.o, calls: [commitCall]}, 'o commit'],
+    ['p', {...o.p, calls: o.p.calls.filter(x => x !== commitCall)}, 'p commit 0건'],
+    ['p', {...o.p, calls: withRow(r => ({...r, metadata: {...r.metadata, raw: cases.p.body.card_sms}}))}, 'p 원문 포함'],
+    ['p', {...o.p, calls: withRow(r => ({...r, metadata: {...r.metadata, note: '누적9,900원'}}))}, 'p 누적 포함'],
+    ['p', {...o.p, calls: withRow(r => ({...r, metadata: {...r.metadata, name: '친*A'}}))}, 'p 이름 포함'],
+    ['p', {...o.p, calls: withRow(r => ({...r, amount: 9900}))}, 'p 금액 다름'],
+    ['p', {...o.p, calls: o.p.calls.map(x => x === commitCall ? {...x, body: {...x.body, p_run: {...x.body.p_run, source_system: 'samsungcard'}}} : x)}, 'p source_system'],
+    ['p', {...o.p, bodyText: JSON.stringify({...JSON.parse(o.p.bodyText), idempotent: true})}, 'p idempotent true'],
+    ['q', {...o.q, calls: [...o.q.calls, commitCall]}, 'q commit 1건'],
+    ['q', {...o.q, bodyText: JSON.stringify({...JSON.parse(o.q.bodyText), idempotent: false})}, 'q idempotent false'],
+    ['q', {...o.q, calls: o.q.calls.filter(x => x.method !== 'GET')}, 'q 실행 조회 없음'],
+    ['r', {...o.r, status: 410, bodyText: JSON.stringify(V1_REMOVED_BODY)}, 'r 410'],
+    ['r', {...o.r, calls: [commitCall]}, 'r commit'],
+    ['s', {...o.s, status: 422, bodyText: JSON.stringify({error: 'Ingest v2 validation failed'})}, 's 422'],
+    ['s', {...o.s, cacheControl: null}, 's no-store 없음'],
+  ];
+  for (const [id, observed, name] of bad) assert.ok(judgeIngestCase(cases[id], observed).length, name);
+});
+
+test('n~s 본문: parseSamsungCardSms·cardSmsFingerprint·isCardSmsBody', () => {
+  const now = new Date();
+  assert.equal(parseSamsungCardSms(cases.o.body.card_sms, now).ok, false);
+  const p = parseSamsungCardSms(cases.p.body.card_sms, now), q = parseSamsungCardSms(cases.q.body.card_sms, now);
+  assert.equal(p.ok, true, JSON.stringify(p)); assert.equal(q.ok, true, JSON.stringify(q));
+  assert.equal(cardSmsFingerprint(cases.p.body.card_sms), cardSmsFingerprint(cases.q.body.card_sms));
+  assert.equal(p.sms.fingerprint, q.sms.fingerprint);
+  assert.deepEqual([p.sms.merchant, p.sms.amount], ['합성가맹점A', 4500]);
+  for (const id of ['n', 'o', 'p', 'q']) assert.equal(isCardSmsBody(cases[id].body), true, id);
+  for (const id of ['r', 's']) assert.equal(isCardSmsBody(cases[id].body), false, id);
+});
+
+test('cardSmsText: 고정 시계에서 승인 시각은 서울 어제 12:00(미래 아님, 연초는 전년도 12-31)', () => {
+  const clocks = [
+    ['2026-12-31T15:30:00Z', '2026-12-31'], // 서울 2027-01-01 00:30
+    ['2027-01-01T09:00:00+09:00', '2026-12-31'],
+    ['2026-06-17T13:00:00+09:00', '2026-06-16'], // 평일 한낮
+    ['2027-03-01T10:00:00+09:00', '2027-02-28'], // 윤년 아님
+  ];
+  for (const [iso, yesterday] of clocks) {
+    const now = new Date(iso);
+    const r = parseSamsungCardSms(cardSmsText(now), now);
+    assert.equal(r.ok, true, `${iso} ${JSON.stringify(r)}`);
+    assert.equal(r.sms.date, yesterday, iso);
+    assert.equal(r.sms.approvedAt, `${yesterday}T12:00:00+09:00`, iso);
+    assert.ok(Date.parse(r.sms.approvedAt) < now.valueOf(), iso);
+    // 그 시각에 만든 v2 본문은 수신 규칙을 통과(RUN_TIME_ORDER 없음)
+    const v = parseIngestV2(cardSmsIngestBody(r.sms, now), now.valueOf());
+    assert.equal(v.ok, true, JSON.stringify(v.violations));
+  }
+});
+
+// 카드 문자 실행: 가짜 commit 이 기억하고 user_id·dataset·source_system·run_id 로 조회
+const CARD_RUN = '00000000-0000-4000-8000-0000000000e1';
+const cardRun = {run_id: CARD_RUN, dataset: 'transactions', source_system: 'samsungcard_sms', status: 'success', error_code: null, item_count: 1,
+  payload_digest: 'a'.repeat(64), source_as_of: '2026-01-01T12:00:00+09:00', collected_at: '2026-01-02T00:00:00+09:00'};
+const cardCommit = (o = {}) => ({p_user: FAKE_USER_ID, p_rows: [{kind: 'transaction', external_id: 'sms-synthetic-1', title: '합성가맹점A'}],
+  p_expected: [], p_source_ids: [], p_known: [], p_run: {...cardRun, ...o}});
+const cardQuery = (o = {}) => runQuery({run_id: CARD_RUN, dataset: 'transactions', source_system: 'samsungcard_sms', ...o});
+
+test('카드 문자 실행: startFakeSupabase 최초 [] → commit 뒤 기록 1건, 필터 불일치·누락 [], 다른 source_system 은 기록 안 함', async () => {
+  const fake = await startFakeSupabase();
+  const post = async args => {
+    const r = await fetch(`${fake.url}/rest/v1/rpc/dashboard_ingest_commit`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(args)});
+    await r.arrayBuffer();
+    return r.status;
+  };
+  const get = async (q, accept = 'application/json') => {
+    const r = await fetch(`${fake.url}/rest/v1/dashboard_sync_runs?${q}`, {headers: {accept}});
+    return {status: r.status, body: await r.json()};
+  };
+  try {
+    assert.deepEqual(await get(cardQuery()), {status: 200, body: []}, '최초');
+    assert.equal(await post(cardCommit()), 200);
+    assert.equal(fake.runs.size, 1);
+    const r = await get(cardQuery());
+    assert.equal(r.status, 200); assert.equal(r.body.length, 1);
+    assert.deepEqual(r.body[0], {
+      user_id: FAKE_USER_ID, run_id: CARD_RUN, dataset: 'transactions', source_system: 'samsungcard_sms', status: 'success', error_code: null,
+      expected_count: 1, payload_digest: cardRun.payload_digest, commit_source: 'ingest_v2', accepted_count: 1,
+      source_as_of: cardRun.source_as_of, collected_at: cardRun.collected_at,
+    });
+    assert.equal((await get(cardQuery(), 'application/vnd.pgrst.object+json')).body.run_id, CARD_RUN);
+    const misses = [{user_id: OTHER_USER}, {dataset: 'other-dataset'}, {source_system: 'samsungcard'},
+      {user_id: undefined}, {dataset: undefined}, {source_system: undefined}, {run_id: undefined}, {run_id: INGEST_RUN_OK}];
+    for (const o of misses) assert.deepEqual(await get(cardQuery(o)), {status: 200, body: []}, JSON.stringify(o));
+    // 이미 있으면 덮어쓰지 않음
+    assert.equal(await post(cardCommit({payload_digest: 'b'.repeat(64)})), 200);
+    assert.equal((await get(cardQuery())).body[0].payload_digest, cardRun.payload_digest);
+    // 다른 사용자·다른 dataset·다른 source_system(samsungcard) commit 은 기록하지 않음
+    const other = '00000000-0000-4000-8000-0000000000e2';
+    assert.equal(await post({...cardCommit({run_id: other}), p_user: OTHER_USER}), 200);
+    assert.equal(await post(cardCommit({run_id: other, dataset: 'other-dataset'})), 200);
+    assert.equal(await post(cardCommit({run_id: other, source_system: 'samsungcard'})), 200);
+    assert.equal(fake.runs.size, 1);
+    assert.deepEqual(await get(cardQuery({run_id: other})), {status: 200, body: []});
+    // 기존 f6 동작 그대로: f6 commit 은 rememberReplayRun 으로만 기록되고 네 필터 조회로 나온다
+    assert.equal(await post(replayCommit()), 200);
+    assert.equal(fake.runs.size, 2);
+    assert.equal((await get(runQuery())).body[0].source_system, 'fake-source');
+    assert.equal(fake.runs.get(INGEST_RUN_REPLAY).commit_source, 'ingest_v2');
+  } finally { await fake.close(); }
+});
+
+test('카드 문자 실행: ctx.runs 없으면 조회는 [](순수 함수)', () => {
+  assert.equal(commitRun(cardCommit()).status, 200);
+  assert.deepEqual(getRun(cardQuery()), {status: 200, body: []});
+  const runs = new Map();
+  commitRun(cardCommit(), {runs});
+  assert.equal(getRun(cardQuery(), {runs}).body.length, 1);
+  assert.deepEqual(getRun(cardQuery({user_id: OTHER_USER}), {runs}), {status: 200, body: []});
+});
+
+test('api-ingest.mjs 는 lib 를 import 하지 않는다', () => {
+  const src = readFileSync(new URL('../scripts/screens/api-ingest.mjs', import.meta.url), 'utf8');
+  for (const bad of ["'../../lib", '"../../lib', "'../lib", '"../lib']) assert.ok(!src.includes(bad), bad);
+  assert.ok(!/(from|import\s*\()\s*['"][^'"]*\/lib\//.test(src));
 });
