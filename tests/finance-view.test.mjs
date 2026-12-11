@@ -103,7 +103,7 @@ test('같은 경과일 비교는 짧은 지난 주기 끝에서 자름', () => {
   assert.equal(summary.progress, 1);
 });
 
-test('주기는 할부를 포함하고 일별 합계는 일시불만 집계', () => {
+test('주기는 할부 회차분만 포함하고 일별 합계는 일시불만 집계', () => {
   const rows = [tx('2026-11-10', 12000, {line_items: [{title: '합성가맹점B', amount: '12000'}]}),
     tx('2026-11-10', 30000, {installment_months: '3'})];
   const day = dayRows(rows, '2026-11-10', '2026-11-12');
@@ -111,9 +111,15 @@ test('주기는 할부를 포함하고 일별 합계는 일시불만 집계', ()
   assert.equal(day.lumpTotal, dayTotals(rows, 2026, 11, '2026-11-12')[10]);
   assert.equal(dayTotals(rows, 2026, 11, '2026-11-12')[12], 0);
   const summary = cycleSummary(rows, '2026-11-12', '2026-11-12');
-  assert.equal(summary.total, 42000);
+  // 3개월 할부 30000 은 이번 결제월에 1회차 10000 만 청구된다(예전: 원금 전부).
+  assert.equal(summary.total, 22000);
   assert.equal(summary.lumpTotal, 12000);
-  assert.equal(summary.installmentTotal, 30000);
+  assert.equal(summary.installmentTotal, 10000);
+  assert.equal(summary.basis, 'estimate');
+  const next = cycleSummary(rows, '2026-12-10', '2026-12-10');
+  assert.equal(next.total, 10000);
+  assert.equal(next.plannedTotal, 10000);
+  assert.equal(next.freshTotal, 0);
   assert.deepEqual(detailRows(rows[0]), [{title: '합성가맹점B', amount: 12000, date: null, time: null}]);
   const unknownInstallment = [...rows, tx('2026-11-10', null, {installment: true})];
   assert.equal(dayTotals(unknownInstallment, 2026, 11, '2026-11-12')[10], 12000);

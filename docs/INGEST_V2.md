@@ -215,6 +215,7 @@
 - [AI_COLLABORATION.md](AI_COLLABORATION.md) Integration API 절(v2 전용, 옛 /api/sync-runs 는 12단계에서 제거)
 - [DIAGNOSIS.md](DIAGNOSIS.md) (2)절 — 읽기·쓰기 사이 경쟁 문제
 - [SYNC_AUDIT_CONTRACT.md](SYNC_AUDIT_CONTRACT.md) — 실행 기록 계약(옛 /api/sync-runs 는 12단계에서 제거)
+- [CARD_BILL.md](CARD_BILL.md) — 카드 명세서(청구 기준) 형식과 결제월 금액 계산
 
 ## ⑪ 전환 확인 절차 (9단계, 운영자)
 
@@ -282,3 +283,9 @@
 - 인식 실패: 422 `{"error":"Unrecognized card SMS","code":...}`(DB 호출 없음). code: `EMPTY`·`TOO_LONG`(2000자 초과)·`NOT_SAMSUNG_CARD`·`NOT_APPROVAL`·`FOREIGN_CURRENCY`(원화 금액 없음)·`NO_AMOUNT`·`NO_DATETIME`·`NO_MERCHANT`.
 - 피클AI 와 겹침 방지(`lib/card-sms-merge.ts`, `/api/dashboard` 응답에서만, DB 는 그대로): 문자 거래는 ① 날짜·금액이 같은 피클AI 거래와 1:1 로 짝지어지면(승인 시각이 가까운 것, 가맹점 이름이 겹치는 것 먼저) 빠지고, ② 짝이 없어도 승인 시각이 피클AI 카드 거래의 마지막 원본 시각(`metadata.as_of`) 이전이면 빠진다. 그래서 피클AI 가 같은 결제를 가져온 뒤에는 한 번만 센다. 숨긴 문자 거래의 메모는 짝지은 피클AI 거래에 메모가 없을 때 화면에 이어서 보인다.
 - 지원 형식(회귀 테스트 `tests/card-sms.test.mjs`, 값은 가짜): 삼성카드 승인 알림(카카오 알림톡, 2026-12-11 사용자 확인)의 4줄 `삼성NNNN승인 이름` / `N원 일시불` / `MM/DD HH:MM 가맹점` / `누적N원`. SMS 의 `[Web발신]`·한 줄로 붙은 문자·CRLF·여분 공백도 같은 건으로 본다. 다른 형식의 실제 문자가 422 를 받으면 그 형식을 이 테스트에 가짜 값으로 더하고 파서를 고친다.
+
+## ⑬ 카드 명세서 수신 (청구 기준, 2026-12-11)
+
+피클AI 가 매달 9일 이후 삼성카드 결제예정 명세서를 같은 경로(`transactions` 실행, `source_system` `samsungcard`)로 보낸다. 줄마다 `verification_source` `card_statement`, `amount_basis` `statement_billed`, `billing_month`, `statement_as_of`, `statement_total`, `line_type` 을 붙인다. 형식·예시·화면 계산은 `docs/CARD_BILL.md`.
+
+- 수신 검사는 다른 거래와 같다(①~⑦). 명세서 줄은 승인이 아니므로 화면 일별 집계·달력·카테고리·메모 검색과 ⑫ 카드 문자 짝짓기·`as_of` 기준에서 빠지고, 결제월 확정액·예상액 계산에만 쓰인다.
