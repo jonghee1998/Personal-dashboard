@@ -216,7 +216,7 @@ test('categoryGroups: 넘긴 결제월 거래만 카테고리로 묶고 큰 금�
 
 
 test('할부는 결제한 날 일 합계에 월 납부액만 들어간다(원금 전액도 0도 아님)', () => {
-  // 2개월, 홀수 금액: 50001 → 1회차 25001(남는 1원은 1회차), 2회차 25000
+  // 2개월, 홀수 금액: 50001 → 1회차 25001(남는 1원은 1회차), 2회차 25000 // pii-allow 합성 금액
   const two = tx('2026-12-12', 50001, {installment_months: 2});
   // 3개월, 나눠떨어지지 않는 금액: 10000 → 1회차 3334, 2·3회차 3333
   const three = tx('2026-12-12', 10000, {payment_type: '할부 3개월'});
@@ -230,8 +230,8 @@ test('할부는 결제한 날 일 합계에 월 납부액만 들어간다(원금
   assert.equal(day.lumpTotal, 1000);
   assert.equal(day.total, 1000 + 25001 + 3334);
   assert.equal(day.total, dayTotals([lump, two, three], 2026, 12, '2026-12-12')[12]);
-  assert.equal(installmentDayNote(two), ' · 일 합계 25,001원');
-  assert.equal(installmentDayNote(three), ' · 일 합계 3,334원');
+  assert.equal(installmentDayNote(two), ' · 일 합계 25,001원'); // pii-allow 합성 금액
+  assert.equal(installmentDayNote(three), ' · 일 합계 3,334원'); // pii-allow 합성 금액
   // 개월 수를 모르면 나눌 수 없어 일 합계에서 뺀다
   const unknown = tx('2026-12-12', 9000, {installment: true});
   assert.equal(installmentDayAmount(unknown), null);
