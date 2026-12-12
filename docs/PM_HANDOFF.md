@@ -3,6 +3,8 @@
 _마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
 
 ## 현재 상태
+- 2026-12-12 보안 알림 대응: GitHub 보안 알림(Dependabot alerts)을 켜자 postcss 4건(높음 2, Next가 묶어 쓰는 8.4.31)과 zod 1건(높음, 큰 배열 검사 때 메모리 고갈)이 뜸. postcss는 `package.json` `overrides`로 8.5.35, zod는 3.25.76 → 4.6.7(큰 버전). 코드 변경은 `lib/ingest-v2.ts` 두 곳(zod 4 문법: `z.record(z.string(), …)`, `code:'custom'`). 테스트 `tests/dependency-floor.test.mjs`(잠금 파일의 postcss 8.5.23·zod 4.6.6 이상).
+- 2026-12-12 보안 헤더: `next.config.ts` `headers()`로 모든 경로에 기본 네 가지(허브 상황판 2.41.0·점검 S3와 같음). 테스트 `tests/security-headers.test.mjs`. CSP는 사람이 정함.
 - 진행 단계 1~12단계 완료. 11단계(디자인)는 #104(화이트·블루 새 디자인)와 Run #119(통합 검수·옛 CSS 정리)로 끝냈다.
 - 12단계(정리, 2026-11-25): 서버의 v1 수신·`/api/sync-runs`·백필 마이그레이션을 제거해 `/api/ingest` 의 저장은 v2 전용이다(입력은 v2 본문과 카드 문자, `docs/INGEST_V2.md` ⑫).
 - #163(2026-12-11): 카드 문자 수신 — 폰 단축어가 보낸 삼성카드 승인 문자(`card_sms`)를 서버가 v2 거래로 바꿔 저장(`docs/INGEST_V2.md` ⑫).
@@ -16,6 +18,7 @@ _마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
   - ⑤ #42: 일회성 API 4개 삭제. 당시 백필 없이 동작을 확인하던 `tests/db/90`은 12단계에서 백필 마이그레이션과 함께 제거했다.
 - 엔진: 자동 모드(`ORCH_AUTO`)가 켜져 있다. 시작·감사 지적 반영·최종 반영·다음 계획 작성(`plan-next`)을 모두 자동으로 한다. Claude 사용량 한도에 걸리면 풀리는 시각까지 기다린다. 사람만 할 수 있는 일은 "사람 할 일 (자동 모드)" Issue(`orch:human`)에 쌓는다.
 - 2026-12-11: 엔진 2.24.0 호출 파일·공통 도구 맞춤(허브 `sync-engine`): .claude/agents/, .claude/skills/tdd-workflow, .claude/skills/verification-loop. 엔진 본문은 허브 @engine-stable.
+- 2026-12-12: 엔진 2.30.0 호출 파일·공통 도구 맞춤(허브 `sync-engine`): orchestrator.yml. 엔진 본문은 허브 @engine-stable.
 
 ## 운영 상태 (중요)
 - 운영 배포는 새 저장소 main 에 연결된 Vercel 에서 된다(2026-11-25 8단계 완료). **main 반영이 곧 운영 배포**이고, 6단계 이후 변경도 운영에 들어갔다. 되돌리기는 Vercel Deployments → Instant Rollback(사람).
@@ -33,6 +36,7 @@ _마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
 - **1~12단계 모두 완료(12단계 정리 2026-11-25).** 12단계 통합 검수의 문서·구조 탭 정리는 Run #142(PR #148)로 반영됐다.
   - 검수에서 확인한 사실: `/api/ingest` 의 저장은 v2 전용(입력은 v2 본문과 카드 문자, `docs/INGEST_V2.md` ⑫), 운영 DB 마이그레이션 4→5 는 2026-11-25 운영자가 적용(supabase/README.md), 개발 DB 확인은 CI Postgres(`db` 잡), 피클AI 는 매일 07:20 전송·화면 지연 경계는 08:00(`docs/INGEST_V2.md` ⑧).
   - 지금 돌고 있는 Run 의 진행 상태는 이 문서에 적지 않고 오케스트레이터(orch Issue·상황판)를 본다.
+- 문서 정리(2026-12-11): 로드맵 0.5 엔진 표기를 @engine-stable 방식으로 고쳤고, 수신 규격(`docs/INGEST_V2.md`)의 백필·되돌리기 문구도 현재 쓰기 경로에 맞췄다. ci.yml 의 옛 atomic-backfill 분기는 보호 경로(.github/)라 PM PR 몫으로 남김.
 - 아래는 11단계 마무리 기록.
   - #104(11단계 새 디자인): 사용자가 디자인 캔버스에서 시안·톤(화이트·블루)을 확정했고, 운영에 반영됐다. 사양 대조표는 `docs/DESIGN_V2.md`.
   - Run #119(11단계 마무리): Step 1 통합 검수·보완, Step 2 화면 비교 도구, Step 3 옛 테마 CSS 정리(화면 비교 통과), Step 4 done 표시·이 문서 정리.

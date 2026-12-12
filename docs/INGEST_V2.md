@@ -12,6 +12,8 @@
 
 ## ② 본문 형식과 검사 규칙
 
+형식 검사는 zod 4(`lib/ingest-v2.ts`, 2026-12-12 보안 알림으로 3 → 4)로 한다. 받는 형식·거절 규칙은 그대로다.
+
 ```text
 {
   version: 2,                         // 리터럴 2
@@ -58,7 +60,7 @@
 - 성공(`success`)하면 항목 upsert 와 `dashboard_sync_runs` 행을 **한 트랜잭션**에 쓴다. 일부만 쓰이는 일은 없다.
 - `failed` 는 항목 없이 실행 기록만 남긴다.
 - 검사할 때 본 행이 그사이 다른 쓰기로 바뀌었으면 아무것도 쓰지 않고 `409 CONCURRENT_CHANGE` 를 돌려준다. 같은 본문을 다시 보내면 된다.
-- DB 함수가 `dashboard_items` 에 표 잠금(share row exclusive)을 잡으므로 다른 수신 요청·`/api/items` 수정·백필 등 다른 쓰기 경로와도 DB 가 순서를 정한다.
+- DB 함수가 `dashboard_items` 에 표 잠금(share row exclusive)을 잡으므로 다른 수신 요청과 `/api/items` 의 쓰기(할 일 추가 POST·상태 수정 PATCH·보관 DELETE)도 DB 가 순서를 정한다.
 
 ## ④ 실행 식별
 
@@ -256,7 +258,9 @@
 
 ### (5) 되돌리기
 
-- 되돌리기: Vercel Instant Rollback 으로 이전 배포로 되돌리면 v1·`/api/sync-runs` 가 있던 서버로 돌아간다(사람). 지금 서버는 v2 만 받으므로 피클AI 설정만 바꿔서는 되돌릴 수 없다.
+- 되돌리기: 일반 장애는 [DEPLOY.md](DEPLOY.md#4-되돌리기) (4) 되돌리기와 같이 Vercel 배포 목록(Deployments)에서 직전 정상 배포를 골라 Instant Rollback 한다(사람).
+- v1·`/api/sync-runs` 는 12단계 제거(2026-11-25) 전 배포를 고를 때만 돌아온다(제거 전 배포). 지금 피클AI 는 v2 로 보내므로 그 배포로 돌아갈 일은 없다.
+- 지금 서버는 v2 만 받으므로 피클AI 설정만 바꿔서는 되돌릴 수 없다.
 
 ### (6) 자동 검사 근거
 

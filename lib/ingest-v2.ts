@@ -27,10 +27,10 @@ export const ingestItemSchema=z.object({
  event_date:z.string().date().nullable().optional(),
  due_date:z.string().date().nullable().optional(),
  url:z.string().url().max(2000).nullable().optional(),
- metadata:z.record(z.unknown()).default({})
+ metadata:z.record(z.string(),z.unknown()).default({})
 }).strict().superRefine((value,ctx)=>{
  if((stoppedSubscriptionStatuses as readonly string[]).includes(value.status)&&!(value.kind==='benefit'&&value.category==='ai_subscription'))
-  ctx.addIssue({code:z.ZodIssueCode.custom,path:['status'],message:'Subscription-specific status requires ai_subscription'});
+  ctx.addIssue({code:'custom',path:['status'],message:'Subscription-specific status requires ai_subscription'});
 });
 export type IngestItem=z.infer<typeof ingestItemSchema>;
 
