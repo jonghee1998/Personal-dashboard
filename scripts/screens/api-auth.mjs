@@ -141,23 +141,30 @@ const cardSmsRow = (runs, query) => {
 };
 const isCardSmsRunQuery = (runs, query) => cardSmsRow(runs, query) !== undefined;
 
-/** 가짜 GET dashboard_sync_runs(카드 문자): user_id·dataset·source_system·run_id 필터가 모두 있고 기록과 맞으면 기록, 아니면 [](최초 포함). */
+/** 가짜 GET dashboard_sync_runs(카드 문자): user_id·dataset·source_system·run_id eq. 필터가 모두 있고 기록과 맞으면 기록, 아니면 [](최초 포함). */
 export function fakeCardSmsRunLookup(runs, query, accept) {
   return lookupRunRow(cardSmsRow(runs, query), query, accept);
 }
 
-/** 가짜 GET dashboard_sync_runs(f6): select 를 뺀 모든 필터가 기록과 맞아야 반환. user_id·dataset·source_system 필터가 빠지면 []. */
+/** 가짜 GET dashboard_sync_runs(f6): select 를 뺀 모든 필터가 기록과 맞아야 반환. user_id·dataset·source_system·run_id eq. 필터가 빠지면 []. */
 export function fakeReplayRunLookup(runs, query, accept) {
   if (!(runs instanceof Map)) return {status: 200, body: []};
   return lookupRunRow(runs.get(INGEST_RUN_REPLAY), query, accept);
 }
 
-/** 실행 기록 조회 공통 규칙: user_id·dataset·source_system 필터가 빠지거나, row 가 없거나, select 를 뺀 필터가 하나라도
- *  기록과 맞지 않으면(모르는 연산자 포함) []. 모두 맞으면 object Accept 면 객체, 아니면 [객체]. */
+/** 실행 기록 키 필터. 앱(app/api/ingest/route.ts)은 네 개 모두 .eq() 로 조회하므로 가짜도 eq. 만 받는다. */
+export const RUN_KEY_FILTERS = ['user_id', 'dataset', 'source_system', 'run_id'];
+
+/** 실행 기록 조회 공통 규칙: user_id·dataset·source_system·run_id 필터가 하나라도 빠지거나 eq. 가 아니면(neq.·in.(…) 등,
+ *  같은 키를 두 번 보내 하나만 eq. 인 경우 포함), row 가 없거나, select 를 뺀 필터가 하나라도 기록과 맞지 않으면
+ *  (모르는 연산자 포함) []. 모두 맞으면 object Accept 면 객체, 아니면 [객체]. */
 function lookupRunRow(row, query, accept) {
   const params = new URLSearchParams(query);
   const empty = {status: 200, body: []};
-  if (!['user_id', 'dataset', 'source_system'].every(k => params.has(k))) return empty;
+  for (const k of RUN_KEY_FILTERS) {
+    const vs = params.getAll(k);
+    if (vs.length === 0 || !vs.every(v => v.startsWith('eq.'))) return empty;
+  }
   if (!row) return empty;
   for (const [k, v] of params) {
     if (k === 'select') continue;
