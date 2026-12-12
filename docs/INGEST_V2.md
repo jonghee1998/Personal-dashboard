@@ -248,7 +248,7 @@
 - ⓖ 409 `RUN_ID_CONFLICT` → 같은 실행 키에 이미 다른 기록이 있다는 뜻이다. 바로 새 `run_id` 로 바꾸지 말고 먼저 확인한다: (i) 앞서 같은 실행을 보냈다가 응답을 잃고 본문을 다시 만들어 보낸 경우라면(⑤ 재전송 계약) 원래 보냈던 본문을 바이트 그대로 다시 보낸다 — 이미 저장된 실행이면 200 idempotent 가 나온다; (ii) 옛 `/api/sync-runs` 기록(`commit_source` 'report')과 키가 겹친 경우라면 새 `run_id` 를 쓴다; (iii) 정말 별개의 실행을 보내야 할 때만 새 `run_id` 를 발급하고, `run.run_id` 와 모든 `items[].metadata.run_id` 를 함께 바꾼다(한쪽만 바꾸면 422 `RUN_ID_MISMATCH`, ⑥).
 - ⓗ 409 `CONCURRENT_CHANGE` → 같은 본문을 다시 보낸다.
 - ⓘ 409 항목 충돌(`Production integrity conflict`·`Duplicate source transaction`) → `violations` 의 `code`·`field` 로 원인을 확인한다. 그대로 재전송하지 않는다.
-- ⓙ 503 `Ingest unavailable` → 잠시 뒤 같은 본문을 다시 보낸다.
+- ⓙ 503 `Ingest unavailable` → 잠시 뒤 같은 본문을 다시 보낸다. 서버에 서비스 키(`SUPABASE_SERVICE_ROLE_KEY`)가 없을 때도 같은 503 `Ingest unavailable` 이 나오므로, 같은 본문 재전송이 계속 실패하면 운영 서비스 키 설정을 점검한다(DEPLOY.md).
 - ⓚ 503 `Server not configured`(또는 `Server configuration error`) → 재전송하지 말고 운영 환경변수 설정을 점검한다(DEPLOY.md).
 
 ### (4) 기록 규칙
