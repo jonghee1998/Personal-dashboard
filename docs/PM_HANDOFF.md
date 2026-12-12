@@ -3,6 +3,7 @@
 _마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
 
 ## 현재 상태
+- 2026-12-12 보안 알림 대응: GitHub 보안 알림(Dependabot alerts)을 켜자 postcss 4건(높음 2, Next가 묶어 쓰는 8.4.31)과 zod 1건(높음, 큰 배열 검사 때 메모리 고갈)이 뜸. postcss는 `package.json` `overrides`로 8.5.35, zod는 3.25.76 → 4.6.7(큰 버전). 코드 변경은 `lib/ingest-v2.ts` 두 곳(zod 4 문법: `z.record(z.string(), …)`, `code:'custom'`). 테스트 `tests/dependency-floor.test.mjs`(잠금 파일의 postcss 8.5.23·zod 4.6.6 이상).
 - 2026-12-12 보안 헤더: `next.config.ts` `headers()`로 모든 경로에 기본 네 가지(허브 상황판 2.41.0·점검 S3와 같음). 테스트 `tests/security-headers.test.mjs`. CSP는 사람이 정함.
 - 진행 단계 1~12단계 완료. 11단계(디자인)는 #104(화이트·블루 새 디자인)와 Run #119(통합 검수·옛 CSS 정리)로 끝냈다.
 - 12단계(정리, 2026-11-25): 서버의 v1 수신·`/api/sync-runs`·백필 마이그레이션을 제거해 `/api/ingest` 의 저장은 v2 전용이다(입력은 v2 본문과 카드 문자, `docs/INGEST_V2.md` ⑫).
