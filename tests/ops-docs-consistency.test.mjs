@@ -480,6 +480,121 @@ test('checkSetup05: 실제 로드맵은 통과하고 어긋난 가짜 객체는 
   assert.throws(() => checkSetup05(mk({id: '0.5', note: '엔진 2.9.0(허브와 동일)'}), 'fake.json'), /@engine-stable/);
 });
 
+// ---------------- 운영 매뉴얼 '이 저장소 설정' 표: 환경변수 누락 시 경로별 실제 응답 ----------------
+
+const MANUAL = 'docs/ORCH_MANUAL.md';
+
+/** 절에서 첫 칸에 `name` 이 든 표 행이 정확히 1개인지 보고, 4열 행의 4번째 칸(없거나 틀리면)을 돌려준다. */
+function envFailureCell(sec, name, fileName) {
+  const rows = sec.split('\n').filter((l) => l.trim().startsWith('|') && (l.split('|')[1] || '').includes(`\`${name}\``));
+  if (rows.length !== 1) throw new Error(`${fileName} 이 저장소 설정 표에 ${name} 행이 ${rows.length}개 (정확히 1개여야 함)`);
+  const cells = rows[0].trim().split('|');
+  // 앞뒤 '|' 때문에 4열 행은 6조각
+  if (cells.length !== 6) throw new Error(`${fileName} ${name} 행이 4열이 아님: ${rows[0].trim()}`);
+  return cells[4].trim();
+}
+
+/** 칸을 '/api/items'·'/api/ingest' 가 시작하는 위치로 나눈 조각들. 경로 앞 머리말은 버린다. */
+function routeFragments(cell) {
+  const re = /\/api\/(items|ingest)/g;
+  const starts = [];
+  let m;
+  while ((m = re.exec(cell)) !== null) starts.push({at: m.index, route: m[1]});
+  return starts.map((s, i) => ({route: s.route, text: cell.slice(s.at, i + 1 < starts.length ? starts[i + 1].at : cell.length)}));
+}
+
+/** 매뉴얼 설정 표의 서비스 키·사용자 ID·수신 토큰 행 '없거나 틀리면' 칸이 코드의 경로별 응답과 맞는지. 어긋나면 throw. */
+export function checkManualEnvFailures(text, fileName = MANUAL) {
+  const sec = sectionOf(text, '이 저장소 설정', fileName);
+  const fail = (why) => { throw new Error(`${fileName} 이 저장소 설정 표: ${why}`); };
+
+  const key = envFailureCell(sec, 'SUPABASE_SERVICE_ROLE_KEY', fileName);
+  if (key === 'API 500') fail(`SUPABASE_SERVICE_ROLE_KEY 칸이 'API 500' 단독`);
+  if (!key.startsWith('키 누락 시')) fail(`SUPABASE_SERVICE_ROLE_KEY 칸이 '키 누락 시' 로 시작하지 않음: ${key}`);
+  if (key.includes('Server configuration error')) fail(`SUPABASE_SERVICE_ROLE_KEY 칸에 'Server configuration error' 가 있음(키 누락으로는 나오지 않음)`);
+  const frags = routeFragments(key);
+  const items = frags.filter((f) => f.route === 'items');
+  const ingest = frags.filter((f) => f.route === 'ingest');
+  if (items.length === 0) fail(`SUPABASE_SERVICE_ROLE_KEY 칸에 '/api/items' 가 없음`);
+  if (ingest.length === 0) fail(`SUPABASE_SERVICE_ROLE_KEY 칸에 '/api/ingest' 가 없음`);
+  for (const f of items) {
+    for (const w of ['500', 'Create failed']) if (!f.text.includes(w)) fail(`SUPABASE_SERVICE_ROLE_KEY 칸의 /api/items 조각에 '${w}' 가 없음: ${f.text.trim()}`);
+    for (const w of ['503', 'Ingest unavailable']) if (f.text.includes(w)) fail(`SUPABASE_SERVICE_ROLE_KEY 칸의 /api/items 조각에 '${w}' 가 있음: ${f.text.trim()}`);
+  }
+  for (const f of ingest) {
+    for (const w of ['503', 'Ingest unavailable', 'no-store']) if (!f.text.includes(w)) fail(`SUPABASE_SERVICE_ROLE_KEY 칸의 /api/ingest 조각에 '${w}' 가 없음: ${f.text.trim()}`);
+    if (f.text.includes('Create failed')) fail(`SUPABASE_SERVICE_ROLE_KEY 칸의 /api/ingest 조각에 'Create failed' 가 있음: ${f.text.trim()}`);
+  }
+
+  const user = envFailureCell(sec, 'DASHBOARD_USER_ID', fileName);
+  for (const w of ['/api/ingest', '503', 'Server not configured']) if (!user.includes(w)) fail(`DASHBOARD_USER_ID 칸에 '${w}' 가 없음: ${user}`);
+
+  const token = envFailureCell(sec, 'PICKLE_INGEST_TOKEN', fileName);
+  if (!token.includes('401')) fail(`PICKLE_INGEST_TOKEN 칸에 '401' 이 없음: ${token}`);
+  return {key, user, token};
+}
+
+const ENV_HEAD = '# 가짜\n## 이 저장소 설정\n\n| 이름 | 종류 · 설정 위치 | 쓰는 곳 | 없거나 틀리면 |\n| --- | --- | --- | --- |\n';
+const ENV_KEY_OK = '키 누락 시 `/api/items` POST(합성 통과 요청) → 500 `Create failed`; `/api/ingest` 첫 DB 호출 → 503 `Ingest unavailable`(no-store). 키 값이 틀리면 `/api/items` 는 400 `Create failed` 일 수 있어 항상 500 은 아님';
+const envDoc = (key = ENV_KEY_OK, user = '없거나 UUID 가 아니면 `/api/ingest` 503 `Server not configured`', token = '수신 401') => ENV_HEAD
+  + `| \`SUPABASE_SERVICE_ROLE_KEY\` | 합성 | 합성 | ${key} |\n`
+  + `| \`PICKLE_INGEST_TOKEN\` | 합성 | 합성 | ${token} |\n`
+  + `| \`DASHBOARD_USER_ID\` | 합성 | 합성 | ${user} |\n\n## 다음 절\n- 가짜\n`;
+
+test('checkManualEnvFailures: 실제 매뉴얼의 서비스 키·사용자 ID·토큰 행이 경로별 응답과 맞는다', () => {
+  const doc = read(MANUAL);
+  const {key, user, token} = checkManualEnvFailures(doc);
+  assert.ok(!doc.includes('| API 500 |'), `${MANUAL} 에 '| API 500 |' 가 남음`);
+  assert.ok(key.startsWith('키 누락 시'));
+  const frags = routeFragments(key);
+  assert.ok(frags.some((f) => f.route === 'items' && f.text.includes('500') && f.text.includes('Create failed')));
+  assert.ok(frags.some((f) => f.route === 'ingest' && f.text.includes('503') && f.text.includes('Ingest unavailable') && f.text.includes('no-store')));
+  assert.ok(user.includes('503') && user.includes('Server not configured'));
+  assert.ok(token.includes('401'));
+  assert.doesNotThrow(() => checkManualEnvFailures(envDoc(), 'fake.md'));
+});
+
+test('checkManualEnvFailures: 옛 표·잘못된 문구·상태 뒤바꿈·no-store 누락·행/제목 없음·빈 문자열은 throw', () => {
+  // 옛 표
+  assert.throws(() => checkManualEnvFailures(envDoc('API 500', '수신 실패'), 'fake.md'), /fake\.md .*'API 500' 단독/);
+  assert.throws(() => checkManualEnvFailures(envDoc(ENV_KEY_OK, '수신 실패'), 'fake.md'), /fake\.md .*DASHBOARD_USER_ID 칸에 '\/api\/ingest' 가 없음/);
+  // 키 누락으로 나오지 않는 문구
+  assert.throws(() => checkManualEnvFailures(envDoc(ENV_KEY_OK + ', `/api/ingest` 503 `Server configuration error`'), 'fake.md'), /fake\.md .*Server configuration error/);
+  // 상태 뒤바꿈
+  const swapped = '키 누락 시 `/api/items` POST → 503 `Ingest unavailable`(no-store); `/api/ingest` 첫 DB 호출 → 500 `Create failed`';
+  assert.throws(() => checkManualEnvFailures(envDoc(swapped), 'fake.md'), /fake\.md .*\/api\/items 조각/);
+  // ingest 조각에 no-store 없음
+  assert.throws(() => checkManualEnvFailures(envDoc(ENV_KEY_OK.replace('(no-store)', '')), 'fake.md'), /fake\.md .*\/api\/ingest 조각에 'no-store' 가 없음/);
+  // ingest 조각에 Create failed 가 섞임
+  assert.throws(() => checkManualEnvFailures(envDoc(ENV_KEY_OK.replace('(no-store).', '(no-store), 아니면 `Create failed`.')), 'fake.md'), /fake\.md .*\/api\/ingest 조각에 'Create failed'/);
+  // '키 누락 시' 로 시작하지 않음
+  assert.throws(() => checkManualEnvFailures(envDoc(ENV_KEY_OK.replace('키 누락 시 ', '')), 'fake.md'), /fake\.md .*'키 누락 시'/);
+  // 토큰 행 401 없음
+  assert.throws(() => checkManualEnvFailures(envDoc(ENV_KEY_OK, undefined, '수신 실패'), 'fake.md'), /fake\.md .*PICKLE_INGEST_TOKEN 칸에 '401'/);
+  // 서비스 키 행 없음
+  const noKey = envDoc().split('\n').filter((l) => !l.includes('SUPABASE_SERVICE_ROLE_KEY')).join('\n');
+  assert.throws(() => checkManualEnvFailures(noKey, 'fake.md'), /fake\.md .*SUPABASE_SERVICE_ROLE_KEY 행이 0개/);
+  // 서비스 키 행이 2개
+  const twoKeys = envDoc().replace('| `PICKLE', `| \`SUPABASE_SERVICE_ROLE_KEY\` | 합성 | 합성 | ${ENV_KEY_OK} |\n| \`PICKLE`);
+  assert.throws(() => checkManualEnvFailures(twoKeys, 'fake.md'), /SUPABASE_SERVICE_ROLE_KEY 행이 2개/);
+  // 행이 다른 절에만 있으면 실패
+  const otherSec = envDoc().replace('## 이 저장소 설정', '## 다른 설정') + '## 이 저장소 설정\n- 가짜\n';
+  assert.throws(() => checkManualEnvFailures(otherSec, 'fake.md'), /행이 0개/);
+  // 절 제목 없음·빈 문자열
+  assert.throws(() => checkManualEnvFailures(envDoc().replace('## 이 저장소 설정', '## 합성 설정'), 'fake.md'), /fake\.md 에 '## 이 저장소 설정' 제목이 없음/);
+  assert.throws(() => checkManualEnvFailures('', 'fake.md'), /fake\.md 이 비어 있음/);
+});
+
+test('매뉴얼에 적은 상태·문구가 코드에 실제로 있다(코드 읽기만)', () => {
+  const squash = (s) => s.replace(/\s+/g, '');
+  const items = squash(read('app/api/items/route.ts'));
+  const ingest = squash(read('app/api/ingest/route.ts'));
+  assert.ok(items.includes(`{error:'Create failed'},{status:500}`.replace(/\s+/g, '')), 'items route 에 500 Create failed 없음');
+  assert.ok(ingest.includes(`{error:'Ingest unavailable'},{status:503,headers:{'Cache-Control':'no-store'}}`.replace(/\s+/g, '')), 'ingest route 에 503 Ingest unavailable no-store 없음');
+  assert.ok(ingest.includes(`{error:'Server not configured'},{status:503`.replace(/\s+/g, '')), 'ingest route 에 503 Server not configured 없음');
+  assert.ok(ingest.includes(`{error:'Unauthorized'},{status:401}`), 'ingest route 에 401 Unauthorized 없음');
+});
+
 /** '지금 진행 중' 절에서 atomic-backfill 과 'PM PR' 을 함께 담은 줄을 돌려준다. 없으면 throw. */
 export function checkHandoffAtomicBackfill(text, fileName = HANDOFF) {
   const sec = checkHandoffInProgress(text, fileName);
