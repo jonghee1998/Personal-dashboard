@@ -308,7 +308,8 @@ async function checkTabContent(page, id) {
     const paymentDay = calendar.locator(`[data-date="${FIXTURE_DAY}"]`);
     const unconfirmedDay = calendar.locator(`[data-date="${nextDay}"]`);
     const formatWon = amount => `${amount.toLocaleString('ko-KR')}원`;
-    const lumpAmount = formatWon(12000);
+    // 일 합계 = 일시불 12000 + 3개월 할부 30000 의 월 납부액 10000
+    const lumpAmount = formatWon(22000);
 
     await expect(chart).toBeVisible();
     expect(await chart.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -332,17 +333,17 @@ async function checkTabContent(page, id) {
     await expect(details.locator('.dailyDetailsTotal')).toHaveText('0원');
     await hit.click();
     await expect(chart.locator('.dailyMarker')).toHaveCount(1);
-    await expect(chart.locator('.dailyTooltip text')).toHaveText(`${d}일 · 1.2만`);
+    await expect(chart.locator('.dailyTooltip text')).toHaveText(`${d}일 · 2.2만`);
     await expect(hit).toHaveAttribute('aria-pressed', 'true');
     await expect(paymentDay).toHaveAttribute('aria-pressed', 'true');
-    await expect(paymentDay.locator('.financeCalendarAmount')).toHaveText('1.2만');
+    await expect(paymentDay.locator('.financeCalendarAmount')).toHaveText('2.2만');
     await expect(details.locator('.dailyDetailsTotal')).toHaveText(lumpAmount);
     const rows = details.locator('.dailyTransactionWrap');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText(FIXTURE_TEXT.merchant);
     await expect(rows.last()).toContainText(FIXTURE_TEXT.installment);
     await expect(rows.first().locator('.dailyInstallment')).toHaveText('(일시불)');
-    await expect(rows.last().locator('.dailyInstallment')).toHaveText('(할부 3개월) · 일 합계 제외');
+    await expect(rows.last().locator('.dailyInstallment')).toHaveText(`(할부 3개월) · 일 합계 ${formatWon(10000)}`);
 
     await unconfirmedDay.click();
     await expect(unconfirmedDay).toHaveAttribute('aria-pressed', 'true');
@@ -573,8 +574,8 @@ async function checkTabInteractions(browser) {
     await day.click();
     await expect(day).toHaveAttribute('aria-pressed', 'true');
     const details = page.locator('.dailyDetails');
-    // 일별 합계는 일시불만(할부 줄은 '일 합계 제외')
-    await expect(details.locator('.dailyDetailsTotal')).toHaveText(`${(12000).toLocaleString('ko-KR')}원`); // pii-allow 합성 금액
+    // 일별 합계 = 일시불 + 할부 월 납부액(3개월 할부 30000 → 10000)
+    await expect(details.locator('.dailyDetailsTotal')).toHaveText(`${(22000).toLocaleString('ko-KR')}원`); // pii-allow 합성 금액
     const rows = details.locator('.dailyTransactionWrap');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toBeVisible();

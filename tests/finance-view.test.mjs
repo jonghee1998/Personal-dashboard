@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   amountTier, billingCycle, categoryGroups, chartPath, cycleAmountLabel, cycleGroups, cycleSummary, dayRows, dayTotals,
-  detailRows, installmentInfo, installmentLabel, isAggregateWithoutDetail, manwon, memoSearch,
+  detailRows, installmentDayAmount, installmentDayNote, installmentInfo, installmentLabel, isAggregateWithoutDetail, manwon, memoSearch,
 } from '../lib/finance-view.ts';
 
 const tx = (event_date, amount, metadata = {}) => ({
@@ -36,7 +36,7 @@ test('수집 지연 이후 거래는 이번 주기와 일별 집계에서 제외
   ]);
   assert.equal(dayTotals(rows, 2026, 11, '2026-11-10')[11], null);
   assert.deepEqual(dayRows(rows, '2026-11-11', '2026-11-10'),
-    {status: 'no_coverage', lumpRows: [], installmentRows: [], lumpTotal: null});
+    {status: 'no_coverage', lumpRows: [], installmentRows: [], lumpTotal: null, total: null});
 });
 
 test('수집 범위 없음은 이번 주기 합계와 경과일 비교에 전파', () => {
@@ -90,7 +90,8 @@ test('금액 미등록 거래와 비교 범위 밖의 지난 주기 금액 미�
   const day = dayRows(rows, '2026-11-10', '2026-11-12');
   assert.equal(day.status, 'amount_missing');
   assert.equal(day.lumpTotal, null);
-  assert.equal(day.lumpTotal, dayTotals(rows, 2026, 11, '2026-11-12')[10]);
+  assert.equal(day.total, null);
+  assert.equal(day.total, dayTotals(rows, 2026, 11, '2026-11-12')[10]);
   assert.deepEqual(day.lumpRows, [rows[2]]);
 });
 
@@ -103,12 +104,13 @@ test('같은 경과일 비교는 짧은 지난 주기 끝에서 자름', () => {
   assert.equal(summary.progress, 1);
 });
 
-test('주기는 할부 회차분만 포함하고 일별 합계는 일시불만 집계', () => {
+test('주기는 할부 회차분만 포함하고 일별 합계는 일시불 + 할부 월 납부액', () => {
   const rows = [tx('2026-11-10', 12000, {line_items: [{title: '합성가맹점B', amount: '12000'}]}),
     tx('2026-11-10', 30000, {installment_months: '3'})];
   const day = dayRows(rows, '2026-11-10', '2026-11-12');
-  assert.deepEqual(day, {status: 'ok', lumpRows: [rows[0]], installmentRows: [rows[1]], lumpTotal: 12000});
-  assert.equal(day.lumpTotal, dayTotals(rows, 2026, 11, '2026-11-12')[10]);
+  // 3개월 할부 30000 은 결제한 날 원금이 아니라 월 납부액 10000 만 일 합계에 들어간다(예전: 0).
+  assert.deepEqual(day, {status: 'ok', lumpRows: [rows[0]], installmentRows: [rows[1]], lumpTotal: 12000, total: 22000});
+  assert.equal(day.total, dayTotals(rows, 2026, 11, '2026-11-12')[10]);
   assert.equal(dayTotals(rows, 2026, 11, '2026-11-12')[12], 0);
   const summary = cycleSummary(rows, '2026-11-12', '2026-11-12');
   // 3개월 할부 30000 은 이번 결제월에 1회차 10000 만 청구된다(예전: 원금 전부).
@@ -122,7 +124,8 @@ test('주기는 할부 회차분만 포함하고 일별 합계는 일시불만 �
   assert.equal(next.freshTotal, 0);
   assert.deepEqual(detailRows(rows[0]), [{title: '합성가맹점B', amount: 12000, date: null, time: null}]);
   const unknownInstallment = [...rows, tx('2026-11-10', null, {installment: true})];
-  assert.equal(dayTotals(unknownInstallment, 2026, 11, '2026-11-12')[10], 12000);
+  // 개월 수·금액을 모르는 할부는 나눌 수 없어 일 합계에서 뺀다.
+  assert.equal(dayTotals(unknownInstallment, 2026, 11, '2026-11-12')[10], 22000);
   assert.equal(cycleSummary(unknownInstallment, '2026-11-12', '2026-11-12').status, 'amount_missing');
 });
 
@@ -211,3 +214,27 @@ test('categoryGroups: 넘긴 결제월 거래만 카테고리로 묶고 큰 금�
   assert.deepEqual(categoryGroups([]), []);
 });
 
+
+test('할부는 결제한 날 일 합계에 월 납부액만 들어간다(원금 전액도 0도 아님)', () => {
+  // 2개월, 홀수 금액: 50001 → 1회차 25001(남는 1원은 1회차), 2회차 25000
+  const two = tx('2026-12-12', 50001, {installment_months: 2});
+  // 3개월, 나눠떨어지지 않는 금액: 10000 → 1회차 3334, 2·3회차 3333
+  const three = tx('2026-12-12', 10000, {payment_type: '할부 3개월'});
+  const lump = tx('2026-12-12', 1000);
+  assert.equal(installmentDayAmount(two), 25001);
+  assert.equal(installmentDayAmount(three), 3334);
+  assert.equal(installmentDayAmount(lump), null);
+  assert.equal(dayTotals([two], 2026, 12, '2026-12-12')[12], 25001);
+  assert.equal(dayTotals([three], 2026, 12, '2026-12-12')[12], 3334);
+  const day = dayRows([lump, two, three], '2026-12-12', '2026-12-12');
+  assert.equal(day.lumpTotal, 1000);
+  assert.equal(day.total, 1000 + 25001 + 3334);
+  assert.equal(day.total, dayTotals([lump, two, three], 2026, 12, '2026-12-12')[12]);
+  assert.equal(installmentDayNote(two), ' · 일 합계 25,001원');
+  assert.equal(installmentDayNote(three), ' · 일 합계 3,334원');
+  // 개월 수를 모르면 나눌 수 없어 일 합계에서 뺀다
+  const unknown = tx('2026-12-12', 9000, {installment: true});
+  assert.equal(installmentDayAmount(unknown), null);
+  assert.equal(installmentDayNote(unknown), ' · 일 합계 제외');
+  assert.equal(dayTotals([unknown], 2026, 12, '2026-12-12')[12], 0);
+});
