@@ -589,6 +589,28 @@ test('카드 문자 실행: startFakeSupabase 최초 [] → commit 뒤 기록 1�
   } finally { await fake.close(); }
 });
 
+test('카드 문자·f6 실행 조회: 네 키(user_id·dataset·source_system·run_id)는 eq. 만 받는다(neq.·in.(…)·중복 키는 [])', () => {
+  const runs = new Map();
+  commitRun(cardCommit(), {runs});
+  commitRun(replayCommit(), {runs});
+  assert.equal(getRun(cardQuery(), {runs}).body.length, 1, '정상 eq. 조회');
+  assert.equal(getRun(runQuery(), {runs}).body.length, 1, 'f6 정상 eq. 조회');
+  const swap = (q, k, v) => q.replace(new RegExp(`(^|&)${k}=[^&]*`), `$1${k}=${v}`);
+  const loose = [
+    ['user_id', `neq.${OTHER_USER}`], ['user_id', `in.(${FAKE_USER_ID},${OTHER_USER})`],
+    ['dataset', 'neq.other-dataset'], ['dataset', 'in.(transactions,other-dataset)'],
+    ['source_system', 'neq.samsungcard'], ['source_system', 'in.(samsungcard_sms,samsungcard)'],
+  ];
+  for (const [k, v] of loose) {
+    assert.deepEqual(getRun(swap(cardQuery(), k, v), {runs}), {status: 200, body: []}, `카드 ${k}=${v}`);
+    assert.deepEqual(getRun(swap(runQuery(), k, v.replace('samsungcard_sms', 'fake-source')), {runs}), {status: 200, body: []}, `f6 ${k}=${v}`);
+  }
+  // 같은 키를 eq. 하나 + neq. 하나로 보내도 []
+  assert.deepEqual(getRun(`${cardQuery()}&user_id=neq.${OTHER_USER}`, {runs}), {status: 200, body: []}, '중복 키');
+  // run_id 가 빠지면 [](라우팅은 source_system 으로 카드 분기에 와도)
+  assert.deepEqual(getRun(cardQuery({run_id: undefined}), {runs}), {status: 200, body: []}, 'run_id 없음');
+});
+
 test('카드 문자 실행: ctx.runs 없으면 조회는 [](순수 함수)', () => {
   assert.equal(commitRun(cardCommit()).status, 200);
   assert.deepEqual(getRun(cardQuery()), {status: 200, body: []});

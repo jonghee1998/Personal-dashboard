@@ -80,16 +80,42 @@ test('도입부·① 는 카드 문자(card_sms, ⑫) 예외를 적고 v2 본문
     }
   }
   assert.ok(!head.includes('숫자 `version` 2 본문만 받는다'), "도입부·① 에 '숫자 `version` 2 본문만 받는다' 가 남음");
-  // 410 설명 근처(① 안)에 card_sms + version 2 혼합 → v2 스키마 422 가 적혀 있다
+  assert.equal(checkMixedBody(doc), true);
+});
+
+// card_sms + 숫자 version 2 혼합 본문 → v2 스키마 422. 숫자 2 를 그대로 적어야 한다(3 등으로 바뀌면 실패).
+const MIXED_V2_RE = /숫자 `version` 2(?![\d.])/;
+const isMixedBodyLine = (l) => l.includes('card_sms') && MIXED_V2_RE.test(l) && /(?<!\d)422(?!\d)/.test(l);
+
+/** ① 의 410 설명 근처에 혼합 본문 422 줄이 있고, 문서에서 card_sms·version·422 를 함께 말하는 줄은 모두 숫자 version 2 를 적는다. */
+const checkMixedBody = (text) => {
+  const head = text.slice(0, text.search(/^## ②/m));
   const s1 = head.slice(head.search(/^## ①/m));
   const lines = s1.split('\n');
   const i410 = lines.findIndex((l) => l.includes('410'));
   assert.ok(i410 >= 0, '① 에 410 설명이 없음');
-  const near = lines.slice(Math.max(0, i410 - 2), i410 + 3).join('\n');
-  assert.ok(
-    near.split('\n').some((l) => l.includes('card_sms') && l.includes('version') && l.includes('422')),
-    '410 설명 근처에 card_sms 와 version 2 혼합 본문의 v2 스키마 422 설명이 없음',
-  );
+  const near = lines.slice(Math.max(0, i410 - 2), i410 + 3);
+  assert.ok(near.some(isMixedBodyLine), '410 설명 근처에 card_sms 와 숫자 version 2 혼합 본문의 v2 스키마 422 설명이 없음');
+  for (const l of text.split('\n'))
+    if (l.includes('card_sms') && l.includes('version') && l.includes('422'))
+      assert.ok(MIXED_V2_RE.test(l), `card_sms·version·422 를 말하는데 '숫자 \`version\` 2' 가 없는 줄: ${l}`);
+  return true;
+};
+
+test('혼합 본문 검사: version 2 를 3 으로 바꾸거나 숫자를 빼면 실패', () => {
+  const ok = [
+    '## ① x', '',
+    '- 410: 어디에도 해당하지 않는 본문은 410 을 돌려준다.',
+    '- `card_sms` 와 숫자 `version` 2 가 섞인 본문은 v2 스키마(②)로 검사하므로 `422` 다.',
+    '', '## ② y', '',
+    '| 410 | ... `card_sms` 와 숫자 `version` 2 가 섞이면 v2 스키마 위반 422 |',
+  ].join('\n');
+  assert.equal(checkMixedBody(ok), true);
+  assert.throws(() => checkMixedBody(ok.replace('숫자 `version` 2 가 섞인', '숫자 `version` 3 가 섞인')), /410 설명 근처/);
+  assert.throws(() => checkMixedBody(ok.replace('숫자 `version` 2 가 섞인', '숫자 `version` 22 가 섞인')), /410 설명 근처/);
+  assert.throws(() => checkMixedBody(ok.replace('숫자 `version` 2 가 섞인', '`version` 이 섞인')), /410 설명 근처/);
+  // ① 은 맞아도 다른 절(표)에서 3 으로 바뀌면 실패
+  assert.throws(() => checkMixedBody(ok.replace('숫자 `version` 2 가 섞이면', '숫자 `version` 3 가 섞이면')), /없는 줄/);
 });
 
 test('ORCH_MANUAL 연결 관계 줄에 폰 단축어(card_sms)가 있다', () => {
@@ -191,7 +217,7 @@ const backfillViolations = (text) =>
 /** '### (5) 되돌리기' 소절(다음 '### ' 또는 '## ' 제목 전까지). 없으면 throw */
 const rollbackSection = (text) => {
   const lines = text.split('\n');
-  const start = lines.findIndex((l) => /^### \(5\) 되돌리기/.test(l));
+  const start = lines.findIndex((l) => /^### \(5\) 되돌리기\s*$/.test(l));
   assert.ok(start >= 0, "'### (5) 되돌리기' 소절이 없음");
   let end = lines.findIndex((l, i) => i > start && /^##(#)? /.test(l));
   if (end < 0) end = lines.length;
@@ -254,6 +280,10 @@ test('(5) 되돌리기 소절: DEPLOY.md·Instant Rollback·직전 정상 배포
   assert.throws(() => checkRollbackSection(wrap('- 되돌리기: Vercel Instant Rollback 으로 직전 정상 배포를 고른다(사람).')));
   // 소절이 없는 경우
   assert.throws(() => checkRollbackSection('## ⑪ x\n\n- 되돌리기: DEPLOY.md Instant Rollback 직전 정상 배포\n'));
+  // 제목 뒤에 다른 말이 붙은 경우(예: '되돌리기 삭제됨')는 그 소절로 보지 않는다
+  assert.throws(() => checkRollbackSection(wrap(ok).replace('### (5) 되돌리기', '### (5) 되돌리기 삭제됨')), /소절이 없음/);
+  assert.throws(() => checkRollbackSection(wrap(ok).replace('### (5) 되돌리기', '### (5) 되돌리기는 없앰')), /소절이 없음/);
+  assert.equal(checkRollbackSection(wrap(ok).replace('### (5) 되돌리기', '### (5) 되돌리기  ')), true);
 });
 
 test("(5) 소절의 '되돌리기:' 줄에 직전 정상 배포가 있다", () => {
