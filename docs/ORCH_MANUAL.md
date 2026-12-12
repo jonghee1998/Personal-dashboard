@@ -28,9 +28,9 @@
 | `ORCH_SONNET`·`ORCH_OPUS`·`ORCH_FABLE`·`ORCH_CODEX`·`ORCH_PAUSED`·`ORCH_CODEX_DEV`·`ORCH_AUTO`·`ORCH_WINDOW`·`ORCH_DAILY_PLANS` | Variable · 이 저장소(상황판 스위치가 씀) | 엔진 | 허브 4장 기본값 |
 | `ORCH_PARALLEL` | Variable · 선택(넣지 않음 — 엔진 기본 2, 끄려면 1) | 엔진(동시 실행 스텝 수) | 허브 8장 |
 | `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_ANON_KEY` | Vercel `private-dashboard` · 공개값 | 브라우저·서버 Supabase 연결(`lib/supabase.ts`) | 화면 데이터 없음 |
-| `SUPABASE_SERVICE_ROLE_KEY` | Vercel · 서버 비밀 | 서버 저장·조회(`lib/supabase-server.ts`) | API 500 |
+| `SUPABASE_SERVICE_ROLE_KEY` | Vercel · 서버 비밀 | 서버 저장·조회(`lib/supabase-server.ts`) | 키 누락 시 `/api/items` POST(로그인·입력 검사를 통과한 요청) → 500 `Create failed`; `/api/ingest` v2 본문(카드 문자 포함)의 첫 DB 호출 → 503 `Ingest unavailable`(no-store). 토큰·사용자 ID·JSON·v1(410)·카드 문자 형식(422) 검사는 DB 전에 끝나 키가 없어도 그 응답이 먼저 나옴. 키 값이 틀려 DB가 오류를 돌려주면 `/api/items` 는 400 `Create failed` 일 수 있어 항상 500 은 아님 |
 | `PICKLE_INGEST_TOKEN` | Vercel · 서버 비밀 | 피클AI 수신 인증(`lib/collector-auth.ts`) | 수신 401 |
-| `DASHBOARD_USER_ID` | Vercel · 서버 | 수신 데이터의 사용자 ID | 수신 실패 |
+| `DASHBOARD_USER_ID` | Vercel · 서버 | 수신 데이터의 사용자 ID | 없거나 UUID 가 아니면 `/api/ingest` 503 `Server not configured` |
 | `BACKFILL_APPLY_ENABLED` | Vercel · 없어야 함(일회성 API 삭제됨) | 없음 — [DEPLOY.md](DEPLOY.md)가 비어 있는지 확인 | — |
 
 연결 관계: 피클AI(v2 본문)·폰 단축어(카드 문자 `card_sms`, 같은 토큰) → `POST /api/ingest`(`PICKLE_INGEST_TOKEN`) → Supabase(서비스 키, 운영 프로젝트 'JH personal dashboard') → 화면. 운영 값 확인·변경은 사람 몫이며 절차는 [DEPLOY.md](DEPLOY.md).
