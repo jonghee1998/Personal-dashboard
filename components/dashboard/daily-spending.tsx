@@ -1,7 +1,7 @@
 'use client';
 import {ChevronLeft,ChevronRight} from 'lucide-react';
 import {paymentTime} from '@/lib/transaction-time';
-import {amountTier,chartPath,dayRows,dayTotals,installmentLabel,manwon} from '@/lib/finance-view';
+import {amountTier,chartPath,dayRows,dayTotals,installmentDayNote,installmentLabel,manwon} from '@/lib/finance-view';
 import TransactionMemoEditor from './transaction-memo-editor';
 import type {MemoEditorProps} from './finance-tab';
 import type {Item} from './use-dashboard-data';
@@ -122,7 +122,7 @@ export default function DailySpending({transactions,today,coverageDay,month,sele
    {detail&&<section className="panel dailyDetails">
      <div className="dailyDetailsHeader">
        <div><h2>{monthNumber}월 {selectedDay}일 거래내역</h2><small>{rows.length}건</small></div>
-       <strong className="dailyDetailsTotal">{detail.lumpTotal===null?'미확인':won(detail.lumpTotal)}</strong>
+       <strong className="dailyDetailsTotal">{detail.total===null?'미확인':won(detail.total)}</strong>
      </div>
      {detail.status==='no_coverage'&&<p className="empty">{monthNumber}.{selectedDay} 은 아직 수집 확인 전입니다</p>}
      {detail.status==='amount_missing'&&<p className="empty">금액 미등록 거래 {detail.lumpRows.filter(x=>x.amount===null).length}건</p>}
@@ -132,7 +132,7 @@ export default function DailySpending({transactions,today,coverageDay,month,sele
          <div>
            <strong>{x.title}</strong>
            <small>{x.category??'기타'}{paymentTime(x)?' · '+paymentTime(x):''}</small>
-           <small className="dailyInstallment">{installmentLabel(x)}{installment?' · 일 합계 제외':''}</small>
+           <small className="dailyInstallment">{installmentLabel(x)}{installment?installmentDayNote(x):''}</small>
            {typeof x.metadata.memo==='string'&&x.metadata.memo&&<small className="savedMemo">{x.metadata.memo}</small>}
          </div>
          <div className="dailyTransactionActions">
