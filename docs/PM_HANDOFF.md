@@ -1,6 +1,6 @@
 # PM 인수인계
 
-_마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
+_마지막 갱신: 2026-12-12 (카드 문자 수신·카드 명세서 반영)_
 
 ## 현재 상태
 - 2026-12-12 보안 알림 대응: GitHub 보안 알림(Dependabot alerts)을 켜자 postcss 4건(높음 2, Next가 묶어 쓰는 8.4.31)과 zod 1건(높음, 큰 배열 검사 때 메모리 고갈)이 뜸. postcss는 `package.json` `overrides`로 8.5.35, zod는 3.25.76 → 4.6.7(큰 버전). 코드 변경은 `lib/ingest-v2.ts` 두 곳(zod 4 문법: `z.record(z.string(), …)`, `code:'custom'`). 테스트 `tests/dependency-floor.test.mjs`(잠금 파일의 postcss 8.5.23·zod 4.6.6 이상).
@@ -37,6 +37,7 @@ _마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
   - 검수에서 확인한 사실: `/api/ingest` 의 저장은 v2 전용(입력은 v2 본문과 카드 문자, `docs/INGEST_V2.md` ⑫), 운영 DB 마이그레이션 4→5 는 2026-11-25 운영자가 적용(supabase/README.md), 개발 DB 확인은 CI Postgres(`db` 잡), 피클AI 는 매일 07:20 전송·화면 지연 경계는 08:00(`docs/INGEST_V2.md` ⑧).
   - 지금 돌고 있는 Run 의 진행 상태는 이 문서에 적지 않고 오케스트레이터(orch Issue·상황판)를 본다.
 - 문서 정리(2026-12-11): 로드맵 0.5 엔진 표기를 @engine-stable 방식으로 고쳤고, 수신 규격(`docs/INGEST_V2.md`)의 백필·되돌리기 문구도 현재 쓰기 경로에 맞췄다. ci.yml 의 옛 atomic-backfill 분기는 보호 경로(.github/)라 PM PR 몫으로 남김.
+- 2026-12-12 12단계 검수 지적(운영 매뉴얼 환경변수 오류 응답) 반영 — 서비스 키 누락은 items POST 500 `Create failed`·ingest v2 503 `Ingest unavailable`, 사용자 ID 누락은 503 `Server not configured`, 검사는 tests/ops-docs-consistency.test.mjs.
 - 아래는 11단계 마무리 기록.
   - #104(11단계 새 디자인): 사용자가 디자인 캔버스에서 시안·톤(화이트·블루)을 확정했고, 운영에 반영됐다. 사양 대조표는 `docs/DESIGN_V2.md`.
   - Run #119(11단계 마무리): Step 1 통합 검수·보완, Step 2 화면 비교 도구, Step 3 옛 테마 CSS 정리(화면 비교 통과), Step 4 done 표시·이 문서 정리.

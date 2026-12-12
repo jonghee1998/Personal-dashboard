@@ -160,6 +160,13 @@ test('ⓓ 판정 줄이 문자열 version 검사와 실제 소스 줄을 가리�
   assert.match(removedLine ?? '', /v1 ingest removed/);
 });
 
+test('ⓙ 판정 줄: 503 Ingest unavailable 이 서비스 키 누락에서도 나옴을 안내한다', () => {
+  const lines = itemLines('ⓙ');
+  assert.equal(lines.length, 1, `ⓙ 로 시작하는 줄이 ${lines.length}개`);
+  for (const word of ['Ingest unavailable', 'SUPABASE_SERVICE_ROLE_KEY', 'DEPLOY.md'])
+    assert.ok(lines[0].includes(word), `ⓙ 줄에 '${word}' 가 없음`);
+});
+
 test('ⓐ~ⓚ 판정 항목이 하나씩 있고 ⓖ 바로 다음 항목이 ⓗ 다', () => {
   const marks = [...'ⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚ'];
   for (const m of marks) assert.equal(itemLines(m).length, 1, `${m} 항목 수`);
