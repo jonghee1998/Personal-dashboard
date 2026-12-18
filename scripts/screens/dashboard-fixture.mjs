@@ -30,9 +30,16 @@ const id = n => `00000000-0000-4000-8000-0000000009${String(n).padStart(2, '0')}
 
 function item(n, fields) {
   return {
-    id: id(n), description: null, amount: null, currency: 'KRW', status: 'pending', category: null, source: null,
+    // external_id: 실제 행처럼 문자열이 있어야 /api/items 쓰기 응답 검증(isDashboardRow)을 통과한다. 결정적인 합성 값.
+    id: id(n), external_id: `synthetic-${n}`, description: null, amount: null, currency: 'KRW', status: 'pending', category: null, source: null,
     due_date: null, event_date: null, url: null, metadata: {}, updated_at: at('10:00'), ...fields,
   };
+}
+
+/** 합성할일B: 화면 검사의 할 일 추가 성공 응답·두 번째 할 일(합성할일A 와 id·external_id 가 다르다) */
+export function taskBItem() {
+  const a = dashboardSnapshot().items.find(x => x.title === FIXTURE_TEXT.task);
+  return {...a, id: id(10), external_id: 'synthetic-task-b', title: '합성할일B', kind: 'task', status: 'pending', due_date: null, event_date: null, metadata: {created_manually: true}};
 }
 
 const monitoredKeys = ['transactions', 'samsungPoints', 'naverPoints', 'news'];
