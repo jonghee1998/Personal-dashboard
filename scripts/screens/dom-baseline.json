@@ -1,0 +1,4779 @@
+{
+ "home": {
+  "tag": "div",
+  "className": "shell uiV2 uiTheme",
+  "children": [
+   {
+    "tag": "header",
+    "className": "top",
+    "children": [
+     {
+      "tag": "div",
+      "className": "topIdentity",
+      "children": [
+       {
+        "tag": "span",
+        "className": "brand",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "brandMark",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "h1",
+        "className": "",
+        "children": []
+       },
+       {
+        "tag": "small",
+        "className": "pageUpdateTime",
+        "children": [
+         {
+          "tag": "br",
+          "className": "",
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "div",
+      "className": "topActions",
+      "children": [
+       {
+        "tag": "button",
+        "className": "refreshButton",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "button",
+        "className": "profile",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "main",
+    "className": "",
+    "children": [
+     {
+      "tag": "button",
+      "className": "panel homeCycleCard",
+      "children": [
+       {
+        "tag": "span",
+        "className": "homeCycleHeading",
+        "children": [
+         {
+          "tag": "span",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "strong",
+        "className": "homeCycleTotal",
+        "children": []
+       },
+       {
+        "tag": "small",
+        "className": "homeCycleSplit",
+        "children": []
+       },
+       {
+        "tag": "small",
+        "className": "homeCycleMeta",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel taskPanel",
+      "children": [
+       {
+        "tag": "div",
+        "className": "sectionTitle taskPanelHeader",
+        "children": [
+         {
+          "tag": "h2",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "div",
+          "className": "taskHeaderActions",
+          "children": [
+           {
+            "tag": "span",
+            "className": "taskCount",
+            "children": []
+           },
+           {
+            "tag": "button",
+            "className": "taskOpenButton",
+            "children": [
+             {
+              "tag": "svg",
+              "className": "",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "article",
+        "className": "listitem taskListItem",
+        "children": [
+         {
+          "tag": "button",
+          "className": "check ",
+          "children": []
+         },
+         {
+          "tag": "div",
+          "className": "itembody",
+          "children": [
+           {
+            "tag": "b",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "small",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "taskDeleteButton",
+          "children": [
+           {
+            "tag": "svg",
+            "className": "",
+            "children": [
+             {
+              "tag": "path",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel homeNewsPanel",
+      "children": [
+       {
+        "tag": "div",
+        "className": "sectionTitle homeNewsHeader",
+        "children": [
+         {
+          "tag": "h2",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "homeNewsAll",
+          "children": [
+           {
+            "tag": "svg",
+            "className": "",
+            "children": [
+             {
+              "tag": "path",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "button",
+        "className": "homeNewsItem",
+        "children": [
+         {
+          "tag": "small",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "b",
+          "className": "",
+          "children": []
+         }
+        ]
+       },
+       {
+        "tag": "button",
+        "className": "homeNewsItem",
+        "children": [
+         {
+          "tag": "small",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "b",
+          "className": "",
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "nav",
+    "className": "bottom",
+    "children": [
+     {
+      "tag": "button",
+      "className": "active",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "archNavIcon",
+          "children": [
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "finance": {
+  "tag": "div",
+  "className": "shell uiV2 uiTheme",
+  "children": [
+   {
+    "tag": "header",
+    "className": "top",
+    "children": [
+     {
+      "tag": "div",
+      "className": "topIdentity",
+      "children": [
+       {
+        "tag": "span",
+        "className": "brand",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "brandMark",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "h1",
+        "className": "",
+        "children": []
+       },
+       {
+        "tag": "small",
+        "className": "pageUpdateTime",
+        "children": [
+         {
+          "tag": "br",
+          "className": "",
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "div",
+      "className": "topActions",
+      "children": [
+       {
+        "tag": "button",
+        "className": "refreshButton",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "button",
+        "className": "profile",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "main",
+    "className": "",
+    "children": [
+     {
+      "tag": "div",
+      "className": "financeSummary",
+      "children": [
+       {
+        "tag": "section",
+        "className": "panel financeCycle",
+        "children": [
+         {
+          "tag": "h2",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "strong",
+          "className": "financeCycleTotal",
+          "children": []
+         },
+         {
+          "tag": "p",
+          "className": "financeCycleSplit",
+          "children": []
+         },
+         {
+          "tag": "p",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "div",
+          "className": "financeCycleComparison",
+          "children": [
+           {
+            "tag": "p",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "p",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "metricgrid",
+        "children": [
+         {
+          "tag": "section",
+          "className": "metric ",
+          "children": [
+           {
+            "tag": "div",
+            "className": "eyebrow",
+            "children": []
+           },
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "small",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "section",
+          "className": "metric ",
+          "children": [
+           {
+            "tag": "div",
+            "className": "eyebrow",
+            "children": []
+           },
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "small",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel dailySpendingPanel",
+      "children": [
+       {
+        "tag": "div",
+        "className": "dailySpendingHeader",
+        "children": [
+         {
+          "tag": "h2",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "div",
+          "className": "dailyMonthNav",
+          "children": [
+           {
+            "tag": "button",
+            "className": "",
+            "children": [
+             {
+              "tag": "svg",
+              "className": "lucide lucide-chevron-left",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "button",
+            "className": "",
+            "children": [
+             {
+              "tag": "svg",
+              "className": "lucide lucide-chevron-right",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "dailyChart",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "g",
+            "className": "",
+            "children": [
+             {
+              "tag": "line",
+              "className": "dailyGridLine",
+              "children": []
+             },
+             {
+              "tag": "text",
+              "className": "",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "g",
+            "className": "",
+            "children": [
+             {
+              "tag": "line",
+              "className": "dailyGridLine",
+              "children": []
+             },
+             {
+              "tag": "text",
+              "className": "",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "g",
+            "className": "",
+            "children": [
+             {
+              "tag": "line",
+              "className": "dailyGridLine",
+              "children": []
+             },
+             {
+              "tag": "text",
+              "className": "",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "g",
+            "className": "",
+            "children": [
+             {
+              "tag": "line",
+              "className": "dailyGridLine",
+              "children": []
+             },
+             {
+              "tag": "text",
+              "className": "",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "text",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "text",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "text",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "text",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "text",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "text",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "text",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "path",
+            "className": "dailyLine",
+            "children": []
+           },
+           {
+            "tag": "line",
+            "className": "dailyMarker",
+            "children": []
+           },
+           {
+            "tag": "circle",
+            "className": "dailyPoint",
+            "children": []
+           },
+           {
+            "tag": "g",
+            "className": "dailyTooltip",
+            "children": [
+             {
+              "tag": "rect",
+              "className": "",
+              "children": []
+             },
+             {
+              "tag": "text",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "dailyHit",
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel financeCalendar",
+      "children": [
+       {
+        "tag": "h2",
+        "className": "",
+        "children": []
+       },
+       {
+        "tag": "div",
+        "className": "financeCalendarGrid",
+        "children": [
+         {
+          "tag": "span",
+          "className": "sunday",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "saturday",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "sunday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "saturday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "sunday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "financeCalendarAmount low",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "saturday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "sunday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "saturday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "sunday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "saturday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "sunday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "financeCalendarLegend",
+        "children": [
+         {
+          "tag": "span",
+          "className": "low",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "mid",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "high",
+          "children": []
+         }
+        ]
+       },
+       {
+        "tag": "p",
+        "className": "financeCalendarThresholds",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel dailyDetails",
+      "children": [
+       {
+        "tag": "div",
+        "className": "dailyDetailsHeader",
+        "children": [
+         {
+          "tag": "div",
+          "className": "",
+          "children": [
+           {
+            "tag": "h2",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "small",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "strong",
+          "className": "dailyDetailsTotal",
+          "children": []
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "dailyTransactionWrap",
+        "children": [
+         {
+          "tag": "div",
+          "className": "dailyTransaction",
+          "children": [
+           {
+            "tag": "div",
+            "className": "",
+            "children": [
+             {
+              "tag": "strong",
+              "className": "",
+              "children": []
+             },
+             {
+              "tag": "small",
+              "className": "",
+              "children": []
+             },
+             {
+              "tag": "small",
+              "className": "dailyInstallment",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "div",
+            "className": "dailyTransactionActions",
+            "children": [
+             {
+              "tag": "strong",
+              "className": "",
+              "children": []
+             },
+             {
+              "tag": "button",
+              "className": "memoInlineButton",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "dailyTransactionWrap",
+        "children": [
+         {
+          "tag": "div",
+          "className": "dailyTransaction",
+          "children": [
+           {
+            "tag": "div",
+            "className": "",
+            "children": [
+             {
+              "tag": "strong",
+              "className": "",
+              "children": []
+             },
+             {
+              "tag": "small",
+              "className": "",
+              "children": []
+             },
+             {
+              "tag": "small",
+              "className": "dailyInstallment",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "div",
+            "className": "dailyTransactionActions",
+            "children": [
+             {
+              "tag": "strong",
+              "className": "",
+              "children": []
+             },
+             {
+              "tag": "button",
+              "className": "memoInlineButton",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel financeMemoSearch",
+      "children": [
+       {
+        "tag": "h2",
+        "className": "",
+        "children": []
+       },
+       {
+        "tag": "label",
+        "className": "financeSearchField",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "lucide lucide-search",
+          "children": [
+           {
+            "tag": "circle",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "input",
+          "className": "",
+          "children": []
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "financeSearchChips",
+        "children": [
+         {
+          "tag": "button",
+          "className": "financeAction",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "financeAction",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "financeAction",
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel financeMonthly",
+      "children": [
+       {
+        "tag": "h2",
+        "className": "",
+        "children": []
+       },
+       {
+        "tag": "div",
+        "className": "financeExpenseGroup",
+        "children": [
+         {
+          "tag": "button",
+          "className": "financeGroupToggle",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeGroupHeading",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               },
+               {
+                "tag": "small",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "span",
+              "className": "financeGroupAmount",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               },
+               {
+                "tag": "small",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "svg",
+              "className": "lucide lucide-chevron-down",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "span",
+            "className": "financeGroupTrack",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "div",
+          "className": "financeGroupItems",
+          "children": [
+           {
+            "tag": "article",
+            "className": "financeTransaction",
+            "children": [
+             {
+              "tag": "div",
+              "className": "financeTransactionRow",
+              "children": [
+               {
+                "tag": "div",
+                "className": "financeTransactionIdentity",
+                "children": [
+                 {
+                  "tag": "strong",
+                  "className": "",
+                  "children": []
+                 },
+                 {
+                  "tag": "small",
+                  "className": "",
+                  "children": []
+                 }
+                ]
+               },
+               {
+                "tag": "div",
+                "className": "financeTransactionAmount",
+                "children": [
+                 {
+                  "tag": "strong",
+                  "className": "",
+                  "children": []
+                 },
+                 {
+                  "tag": "small",
+                  "className": "financeInstallment",
+                  "children": []
+                 },
+                 {
+                  "tag": "button",
+                  "className": "financeAction",
+                  "children": []
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "article",
+            "className": "financeTransaction",
+            "children": [
+             {
+              "tag": "div",
+              "className": "financeTransactionRow",
+              "children": [
+               {
+                "tag": "div",
+                "className": "financeTransactionIdentity",
+                "children": [
+                 {
+                  "tag": "strong",
+                  "className": "",
+                  "children": []
+                 },
+                 {
+                  "tag": "small",
+                  "className": "",
+                  "children": []
+                 }
+                ]
+               },
+               {
+                "tag": "div",
+                "className": "financeTransactionAmount",
+                "children": [
+                 {
+                  "tag": "strong",
+                  "className": "",
+                  "children": []
+                 },
+                 {
+                  "tag": "small",
+                  "className": "financeInstallment",
+                  "children": []
+                 },
+                 {
+                  "tag": "button",
+                  "className": "financeAction",
+                  "children": []
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "article",
+            "className": "financeTransaction",
+            "children": [
+             {
+              "tag": "div",
+              "className": "financeTransactionRow",
+              "children": [
+               {
+                "tag": "div",
+                "className": "financeTransactionIdentity",
+                "children": [
+                 {
+                  "tag": "strong",
+                  "className": "",
+                  "children": []
+                 },
+                 {
+                  "tag": "small",
+                  "className": "",
+                  "children": []
+                 }
+                ]
+               },
+               {
+                "tag": "div",
+                "className": "financeTransactionAmount",
+                "children": [
+                 {
+                  "tag": "strong",
+                  "className": "",
+                  "children": []
+                 },
+                 {
+                  "tag": "small",
+                  "className": "financeInstallment",
+                  "children": []
+                 },
+                 {
+                  "tag": "button",
+                  "className": "financeAction",
+                  "children": []
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "financeExpenseGroup",
+        "children": [
+         {
+          "tag": "button",
+          "className": "financeGroupToggle",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeGroupHeading",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               },
+               {
+                "tag": "small",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "span",
+              "className": "financeGroupAmount",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "svg",
+              "className": "lucide lucide-chevron-down",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "span",
+            "className": "financeGroupTrack",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "financeExpenseGroup",
+        "children": [
+         {
+          "tag": "button",
+          "className": "financeGroupToggle",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeGroupHeading",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               },
+               {
+                "tag": "small",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "span",
+              "className": "financeGroupAmount",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "svg",
+              "className": "lucide lucide-chevron-down",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "span",
+            "className": "financeGroupTrack",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "financeExpenseGroup",
+        "children": [
+         {
+          "tag": "button",
+          "className": "financeGroupToggle",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeGroupHeading",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               },
+               {
+                "tag": "small",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "span",
+              "className": "financeGroupAmount",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "svg",
+              "className": "lucide lucide-chevron-down",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "span",
+            "className": "financeGroupTrack",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "financeExpenseGroup",
+        "children": [
+         {
+          "tag": "button",
+          "className": "financeGroupToggle",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeGroupHeading",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               },
+               {
+                "tag": "small",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "span",
+              "className": "financeGroupAmount",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "svg",
+              "className": "lucide lucide-chevron-down",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "span",
+            "className": "financeGroupTrack",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "financeExpenseGroup",
+        "children": [
+         {
+          "tag": "button",
+          "className": "financeGroupToggle",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeGroupHeading",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               },
+               {
+                "tag": "small",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "span",
+              "className": "financeGroupAmount",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "svg",
+              "className": "lucide lucide-chevron-down",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "span",
+            "className": "financeGroupTrack",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel financeCategories",
+      "children": [
+       {
+        "tag": "div",
+        "className": "sectionTitle categoryCycleTitle",
+        "children": [
+         {
+          "tag": "h2",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "select",
+          "className": "categoryCycleSelect",
+          "children": [
+           {
+            "tag": "option",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "option",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "option",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "option",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "option",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "option",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "financeExpenseGroup",
+        "children": [
+         {
+          "tag": "button",
+          "className": "financeGroupToggle",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeGroupHeading",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               },
+               {
+                "tag": "small",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "span",
+              "className": "financeGroupAmount",
+              "children": [
+               {
+                "tag": "b",
+                "className": "",
+                "children": []
+               },
+               {
+                "tag": "small",
+                "className": "",
+                "children": []
+               }
+              ]
+             },
+             {
+              "tag": "svg",
+              "className": "lucide lucide-chevron-down",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "span",
+            "className": "financeGroupTrack",
+            "children": [
+             {
+              "tag": "span",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel financeSettlements",
+      "children": [
+       {
+        "tag": "h2",
+        "className": "",
+        "children": []
+       },
+       {
+        "tag": "div",
+        "className": "seg",
+        "children": [
+         {
+          "tag": "button",
+          "className": "selected",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": []
+         }
+        ]
+       },
+       {
+        "tag": "article",
+        "className": "listitem",
+        "children": [
+         {
+          "tag": "button",
+          "className": "check ",
+          "children": []
+         },
+         {
+          "tag": "div",
+          "className": "itembody",
+          "children": [
+           {
+            "tag": "b",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "small",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "strong",
+          "className": "",
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel aiSubscriptionPanel",
+      "children": [
+       {
+        "tag": "div",
+        "className": "sectionTitle subscriptionSectionTitle",
+        "children": [
+         {
+          "tag": "h2",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "div",
+          "className": "sectionUpdateMeta",
+          "children": [
+           {
+            "tag": "span",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "small",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "aiSubscriptionTotal",
+        "children": [
+         {
+          "tag": "div",
+          "className": "eyebrow",
+          "children": []
+         },
+         {
+          "tag": "strong",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "small",
+          "className": "",
+          "children": []
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "aiSubscriptionRow",
+        "children": [
+         {
+          "tag": "div",
+          "className": "itembody aiSubscriptionIdentity",
+          "children": [
+           {
+            "tag": "b",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "small",
+            "className": "subscriptionPlan",
+            "children": []
+           },
+           {
+            "tag": "div",
+            "className": "subscriptionDates",
+            "children": [
+             {
+              "tag": "div",
+              "className": "subscriptionDateLine",
+              "children": [
+               {
+                "tag": "span",
+                "className": "",
+                "children": []
+               },
+               {
+                "tag": "strong",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "div",
+          "className": "aiSubscriptionPrice",
+          "children": [
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "subscriptionActive",
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "nav",
+    "className": "bottom",
+    "children": [
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "active",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "archNavIcon",
+          "children": [
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "news": {
+  "tag": "div",
+  "className": "shell uiV2 uiTheme",
+  "children": [
+   {
+    "tag": "header",
+    "className": "top",
+    "children": [
+     {
+      "tag": "div",
+      "className": "topIdentity",
+      "children": [
+       {
+        "tag": "span",
+        "className": "brand",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "brandMark",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "h1",
+        "className": "",
+        "children": []
+       },
+       {
+        "tag": "small",
+        "className": "pageUpdateTime",
+        "children": [
+         {
+          "tag": "br",
+          "className": "",
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "div",
+      "className": "topActions",
+      "children": [
+       {
+        "tag": "button",
+        "className": "refreshButton",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "button",
+        "className": "profile",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "main",
+    "className": "",
+    "children": [
+     {
+      "tag": "div",
+      "className": "newsChips",
+      "children": [
+       {
+        "tag": "button",
+        "className": "newsChip selected",
+        "children": []
+       },
+       {
+        "tag": "button",
+        "className": "newsChip",
+        "children": []
+       },
+       {
+        "tag": "button",
+        "className": "newsChip",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel newsCategoryPanel",
+      "children": [
+       {
+        "tag": "button",
+        "className": "newsCategoryToggle",
+        "children": [
+         {
+          "tag": "span",
+          "className": "newsCategoryLabel",
+          "children": [
+           {
+            "tag": "strong",
+            "className": "newsCategoryName",
+            "children": []
+           },
+           {
+            "tag": "small",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "span",
+          "className": "newsCategoryChevron",
+          "children": [
+           {
+            "tag": "svg",
+            "className": "",
+            "children": [
+             {
+              "tag": "path",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel newsCategoryPanel",
+      "children": [
+       {
+        "tag": "button",
+        "className": "newsCategoryToggle",
+        "children": [
+         {
+          "tag": "span",
+          "className": "newsCategoryLabel",
+          "children": [
+           {
+            "tag": "strong",
+            "className": "newsCategoryName",
+            "children": []
+           },
+           {
+            "tag": "small",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "span",
+          "className": "newsCategoryChevron",
+          "children": [
+           {
+            "tag": "svg",
+            "className": "",
+            "children": [
+             {
+              "tag": "path",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "nav",
+    "className": "bottom",
+    "children": [
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "active",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "archNavIcon",
+          "children": [
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "benefits": {
+  "tag": "div",
+  "className": "shell uiV2 uiTheme",
+  "children": [
+   {
+    "tag": "header",
+    "className": "top",
+    "children": [
+     {
+      "tag": "div",
+      "className": "topIdentity",
+      "children": [
+       {
+        "tag": "span",
+        "className": "brand",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "brandMark",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "h1",
+        "className": "",
+        "children": []
+       },
+       {
+        "tag": "small",
+        "className": "pageUpdateTime",
+        "children": [
+         {
+          "tag": "br",
+          "className": "",
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "div",
+      "className": "topActions",
+      "children": [
+       {
+        "tag": "button",
+        "className": "refreshButton",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "button",
+        "className": "profile",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "main",
+    "className": "",
+    "children": [
+     {
+      "tag": "section",
+      "className": "panel pointsPanel",
+      "children": [
+       {
+        "tag": "div",
+        "className": "sectionTitle",
+        "children": [
+         {
+          "tag": "h2",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "div",
+          "className": "sectionUpdateMeta",
+          "children": [
+           {
+            "tag": "small",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "pointSummary",
+        "children": [
+         {
+          "tag": "strong",
+          "className": "pointSummaryTotal",
+          "children": []
+         },
+         {
+          "tag": "small",
+          "className": "pointSummaryDelta deltaUp",
+          "children": []
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "pointRow",
+        "children": [
+         {
+          "tag": "button",
+          "className": "pointRowHead",
+          "children": [
+           {
+            "tag": "span",
+            "className": "pointRowName",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "pointRowAmounts",
+            "children": [
+             {
+              "tag": "strong",
+              "className": "",
+              "children": []
+             },
+             {
+              "tag": "small",
+              "className": "deltaUp",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "svg",
+            "className": "pointRowChevron",
+            "children": [
+             {
+              "tag": "path",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel applicationsPanel",
+      "children": [
+       {
+        "tag": "div",
+        "className": "sectionTitle",
+        "children": [
+         {
+          "tag": "h2",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "div",
+          "className": "sectionUpdateMeta",
+          "children": [
+           {
+            "tag": "span",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "small",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "applicationCounts",
+        "children": [
+         {
+          "tag": "div",
+          "className": "",
+          "children": [
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "div",
+          "className": "",
+          "children": [
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "div",
+          "className": "",
+          "children": [
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "ul",
+        "className": "applicationList",
+        "children": []
+       },
+       {
+        "tag": "p",
+        "className": "empty",
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "nav",
+    "className": "bottom",
+    "children": [
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "active",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "archNavIcon",
+          "children": [
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "journal": {
+  "tag": "div",
+  "className": "shell uiV2 uiTheme",
+  "children": [
+   {
+    "tag": "header",
+    "className": "top",
+    "children": [
+     {
+      "tag": "div",
+      "className": "topIdentity",
+      "children": [
+       {
+        "tag": "span",
+        "className": "brand",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "brandMark",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "h1",
+        "className": "",
+        "children": []
+       },
+       {
+        "tag": "small",
+        "className": "pageUpdateTime",
+        "children": [
+         {
+          "tag": "br",
+          "className": "",
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "div",
+      "className": "topActions",
+      "children": [
+       {
+        "tag": "button",
+        "className": "refreshButton",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "button",
+        "className": "profile",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "main",
+    "className": "lifeCalendar",
+    "children": [
+     {
+      "tag": "section",
+      "className": "panel calendarSearchPanel",
+      "children": [
+       {
+        "tag": "label",
+        "className": "",
+        "children": []
+       },
+       {
+        "tag": "div",
+        "className": "calendarSearchField",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "input",
+          "className": "",
+          "children": []
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "calendarFilters",
+        "children": [
+         {
+          "tag": "button",
+          "className": "active",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel journalCalendar",
+      "children": [
+       {
+        "tag": "div",
+        "className": "calendarHeader",
+        "children": [
+         {
+          "tag": "h2",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "calendarToday",
+          "children": []
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "calendarMonthNav",
+        "children": [
+         {
+          "tag": "strong",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "div",
+          "className": "calendarArrows",
+          "children": [
+           {
+            "tag": "button",
+            "className": "",
+            "children": [
+             {
+              "tag": "svg",
+              "className": "",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "button",
+            "className": "",
+            "children": [
+             {
+              "tag": "svg",
+              "className": "",
+              "children": [
+               {
+                "tag": "path",
+                "className": "",
+                "children": []
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "financeCalendarGrid",
+        "children": [
+         {
+          "tag": "span",
+          "className": "sunday",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": []
+         },
+         {
+          "tag": "span",
+          "className": "saturday",
+          "children": []
+         },
+         {
+          "tag": "button",
+          "className": "sunday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "saturday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "sunday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": [
+             {
+              "tag": "i",
+              "className": "journalDot event",
+              "children": []
+             },
+             {
+              "tag": "i",
+              "className": "journalDot task",
+              "children": []
+             },
+             {
+              "tag": "i",
+              "className": "journalDot news",
+              "children": []
+             },
+             {
+              "tag": "i",
+              "className": "journalDot point",
+              "children": []
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "saturday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "sunday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "saturday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "sunday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "saturday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "sunday",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "",
+          "children": [
+           {
+            "tag": "span",
+            "className": "financeCalendarDay",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "journalDots",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "className": "journalLegend",
+        "children": [
+         {
+          "tag": "span",
+          "className": "",
+          "children": [
+           {
+            "tag": "i",
+            "className": "journalDot event",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": [
+           {
+            "tag": "i",
+            "className": "journalDot task",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": [
+           {
+            "tag": "i",
+            "className": "journalDot news",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "span",
+          "className": "",
+          "children": [
+           {
+            "tag": "i",
+            "className": "journalDot point",
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "section",
+      "className": "panel calendarAgenda",
+      "children": [
+       {
+        "tag": "div",
+        "className": "calendarAgendaHeading",
+        "children": [
+         {
+          "tag": "div",
+          "className": "",
+          "children": [
+           {
+            "tag": "h2",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "strong",
+          "className": "",
+          "children": []
+         }
+        ]
+       },
+       {
+        "tag": "article",
+        "className": "calendarAgendaEntry event",
+        "children": [
+         {
+          "tag": "div",
+          "className": "calendarEntryInfo",
+          "children": [
+           {
+            "tag": "small",
+            "className": "",
+            "children": [
+             {
+              "tag": "span",
+              "className": "journalKind event",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "article",
+        "className": "calendarAgendaEntry task",
+        "children": [
+         {
+          "tag": "div",
+          "className": "calendarEntryInfo",
+          "children": [
+           {
+            "tag": "small",
+            "className": "",
+            "children": [
+             {
+              "tag": "span",
+              "className": "journalKind task",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "calendarTaskToggle ",
+          "children": []
+         }
+        ]
+       },
+       {
+        "tag": "article",
+        "className": "calendarAgendaEntry point",
+        "children": [
+         {
+          "tag": "div",
+          "className": "calendarEntryInfo",
+          "children": [
+           {
+            "tag": "small",
+            "className": "",
+            "children": [
+             {
+              "tag": "span",
+              "className": "journalKind point",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "strong",
+            "className": "calendarPointAmount positive",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "article",
+        "className": "calendarAgendaEntry news",
+        "children": [
+         {
+          "tag": "div",
+          "className": "calendarEntryInfo",
+          "children": [
+           {
+            "tag": "small",
+            "className": "",
+            "children": [
+             {
+              "tag": "span",
+              "className": "journalKind news",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "calendarNewsOpen",
+          "children": [
+           {
+            "tag": "svg",
+            "className": "",
+            "children": [
+             {
+              "tag": "path",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "article",
+        "className": "calendarAgendaEntry news",
+        "children": [
+         {
+          "tag": "div",
+          "className": "calendarEntryInfo",
+          "children": [
+           {
+            "tag": "small",
+            "className": "",
+            "children": [
+             {
+              "tag": "span",
+              "className": "journalKind news",
+              "children": []
+             }
+            ]
+           },
+           {
+            "tag": "strong",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "span",
+            "className": "",
+            "children": []
+           }
+          ]
+         },
+         {
+          "tag": "button",
+          "className": "calendarNewsOpen",
+          "children": [
+           {
+            "tag": "svg",
+            "className": "",
+            "children": [
+             {
+              "tag": "path",
+              "className": "",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "p",
+      "className": "calendarDemoNote",
+      "children": []
+     }
+    ]
+   },
+   {
+    "tag": "nav",
+    "className": "bottom",
+    "children": [
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "active",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "",
+          "children": [
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "className": "",
+      "children": [
+       {
+        "tag": "span",
+        "className": "navicon",
+        "children": [
+         {
+          "tag": "svg",
+          "className": "archNavIcon",
+          "children": [
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "rect",
+            "className": "",
+            "children": []
+           },
+           {
+            "tag": "path",
+            "className": "",
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "span",
+        "className": "",
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
