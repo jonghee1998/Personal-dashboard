@@ -23,7 +23,7 @@ const optional=(v:unknown,check:(x:unknown)=>boolean)=>v===null||v===undefined||
 const validTime=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 
 // 행 모양 규칙은 여기 하나만 둔다(dashboard_items 열: supabase/migrations/20261112000000_baseline.sql).
-// route 가 event_date·updated_at 에 localeCompare 를 부르고 화면의 isDashboardSnapshot 이 metadata·시각을 검사하므로
+// 응답 조립(lib/dashboard-response.ts)이 event_date 를 문자열로, updated_at 을 compareTimeDesc 로 비교하고 화면의 isDashboardSnapshot 이 metadata·시각을 검사하므로
 // 이 규칙을 어긴 행이 200 으로 나가면 안 된다.
 export function isDashboardRow(r:unknown):boolean{
  if(!isObject(r))return false;
@@ -61,8 +61,9 @@ function checkRows(result:unknown,kind:string,category?:GroupCategory):{rows:Row
 
 // updated_at 을 시각 그대로(마이크로초까지) 비교한다.
 // - Date.parse 만 쓰면 밀리초 미만(timestamptz 마이크로초)이 사라져 동점이 된다.
-// - route 35행 localeCompare 는 PostgreSQL 이 소수 0 을 생략한 값('…:00+00:00')과 '…:00.000001+00:00' 의 순서를 뒤집는다.
+// - 문자열 비교(localeCompare 등)는 PostgreSQL 이 소수 0 을 생략한 값('…:00+00:00')과 '…:00.000001+00:00' 의 순서를 뒤집는다.
 // 그래서 소수 부분을 떼어 초 단위까지는 Date.parse(오프셋 반영), 소수 부분은 9자리 정수로 비교한다.
+// 거래 정렬(readAllTransactions)과 응답 조립(lib/dashboard-response.ts 의 items 정렬·updates)이 같이 쓴다.
 const FRACTION=/([T ]\d{2}:\d{2}:\d{2})\.(\d+)/;
 function instantKey(v:string):[number,number]{
  const m=FRACTION.exec(v);
@@ -70,8 +71,8 @@ function instantKey(v:string):[number,number]{
  if(!m||!Number.isFinite(seconds))return [Date.parse(v),0]; // isDashboardRow 가 Date.parse(v) 유한을 보장
  return [seconds,Number((m[2]+'000000000').slice(0,9))];
 }
-const compareTimeDesc=(a:string,b:string)=>{const [as,af]=instantKey(a);const [bs,bf]=instantKey(b);return (bs-as)||(bf-af);};
-// 같은 시각이면 id 오름차순(uuid 는 소문자 hex 고정 폭이라 문자열 '<' 가 route 의 localeCompare 와 같은 순서).
+export const compareTimeDesc=(a:string,b:string)=>{const [as,af]=instantKey(a);const [bs,bf]=instantKey(b);return (bs-as)||(bf-af);};
+// 같은 시각이면 id 오름차순(문자열 '<' 코드포인트 비교, 응답 조립의 items 정렬과 같은 규칙).
 const byUpdatedDescThenId=(a:Row,b:Row)=>compareTimeDesc(a.updated_at,b.updated_at)||(a.id<b.id?-1:a.id>b.id?1:0);
 
 // 거래 전체를 id 오름차순 키셋 페이지로 읽는다(DB: order id asc, gt('id',after), limit 500).

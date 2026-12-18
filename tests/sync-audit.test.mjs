@@ -36,6 +36,31 @@ test('latestSourceTime returns newest valid as_of date', () => {
   assert.equal(latestSourceTime(rows), '2026-11-12T08:30:00+09:00');
 });
 
+const both = (a, b, expected) => {
+  assert.equal(latestSourceTime([{metadata: {as_of: a}}, {metadata: {as_of: b}}]), expected);
+  assert.equal(latestSourceTime([{metadata: {as_of: b}}, {metadata: {as_of: a}}]), expected);
+};
+
+test('latestSourceTime compares microseconds regardless of input order', () => {
+  both('2026-01-01T09:00:00+00:00', '2026-01-01T09:00:00.000001+00:00', '2026-01-01T09:00:00.000001+00:00');
+  both('2026-01-01T09:00:00.5+00:00', '2026-01-01T09:00:00.500001+00:00', '2026-01-01T09:00:00.500001+00:00');
+});
+
+test('latestSourceTime compares offsets and equal instants regardless of input order', () => {
+  both('2026-01-01T18:00:00.000001+09:00', '2026-01-01T09:00:00.000002Z', '2026-01-01T09:00:00.000002Z');
+  both('2026-01-01T18:00:00+09:00', '2026-01-01T09:00:00+00:00', '2026-01-01T18:00:00+09:00');
+});
+
+test('latestSourceTime skips invalid values without throwing', () => {
+  const rows = [
+    {metadata: {as_of: null}}, {metadata: {as_of: 1}}, {metadata: {as_of: ''}}, {metadata: {as_of: 'not-a-time'}},
+    {}, {metadata: null}, {metadata: {as_of: '2026-01-01T09:00:00+00:00'}}, {metadata: {as_of: '2026-01-01T10:00:00+00:00'}}
+  ];
+  assert.equal(latestSourceTime(rows), '2026-01-01T10:00:00+00:00');
+  assert.equal(latestSourceTime([{metadata: null}]), null);
+  assert.equal(latestSourceTime([{metadata: null}, {}, {metadata: {as_of: 1}}, {metadata: {as_of: 'not-a-time'}}]), null);
+});
+
 test('latestSourceTime returns null when no valid as_of exists', () => {
   assert.equal(latestSourceTime([]), null);
   assert.equal(latestSourceTime([{metadata: {}}, {metadata: {as_of: null}}]), null);

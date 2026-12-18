@@ -229,6 +229,128 @@ test('f) 카드 문자 겹침 제거 다음에 결제 취소를 묶는다(순서
   assert.equal(isDashboardSnapshot(res.body),true);
 });
 
+// h) items 정렬과 updates newest() 의 시각 비교. 거래 묶음은 readAllTransactions 가 id 순서를 검사·재정렬하므로
+// 입력 순서 독립성은 뉴스 묶음(rows.news)으로 시험한다.
+const news=(n,extra={})=>row('news',n,{title:'합성뉴스A',event_date:'2026-12-10',metadata:{source_system:'synthetic'},...extra});
+async function itemsOf(newsRows){
+  const {deps}=makeDeps({rows:{news:newsRows}});
+  const res=await buildDashboardResponse({id:'synthetic-user'},deps,NOW);
+  assert.equal(res.status,200);
+  assert.equal(isDashboardSnapshot(res.body),true);
+  return res.body.items;
+}
+// tests/dashboard-read.test.mjs 12-1 과 같은 9쌍 [older, newer]. Date.parse 로는 동점이다.
+const MICRO_PAIRS=[
+  ['2026-01-01T09:00:00.123001+00:00','2026-01-01T09:00:00.123999+00:00'],
+  ['2026-01-01T09:00:00.000001+00:00','2026-01-01T09:00:00.000002+00:00'],
+  ['2026-01-01T09:00:00.999998+00:00','2026-01-01T09:00:00.999999+00:00'],
+  ['2026-01-01T09:00:00.5+00:00','2026-01-01T09:00:00.500001+00:00'],
+  ['2026-01-01T09:00:00+00:00','2026-01-01T09:00:00.000001+00:00'],
+  ['2026-01-01T09:00:00.12+00:00','2026-01-01T09:00:00.120001+00:00'],
+  ['2026-01-01T09:00:00.000001Z','2026-01-01T09:00:00.000002+00:00'],
+  ['2026-01-01T18:00:00.000001+09:00','2026-01-01T09:00:00.000002+00:00'],
+  ['2026-01-01 09:00:00.000001+00','2026-01-01 09:00:00.000002+00']
+];
+
+test('h-i) 같은 event_date 뉴스 9개 마이크로초·모양 쌍은 rows.news 입력 순서와 무관하게 updated_at desc(오래된 쪽 id 가 더 작음)',async()=>{
+  assert.equal(MICRO_PAIRS.length,9);
+  for(const [older,newer] of MICRO_PAIRS){
+    assert.equal(Date.parse(older),Date.parse(newer));
+    const oldRow=news(1,{updated_at:older});const newRow=news(2,{updated_at:newer});
+    for(const input of [[oldRow,newRow],[newRow,oldRow]]){
+      const items=await itemsOf(input);
+      assert.deepEqual(items.map(x=>x.updated_at),[newer,older],`${older} < ${newer} 입력 ${input.map(x=>x.id.slice(-1)).join('→')}`);
+    }
+  }
+});
+
+test('h-ii) 같은 event_date·같은 시각(모양만 다름)이면 id asc 이고 입력 순서 A→B·B→A 결과가 같다',async()=>{
+  const sameInstant=[
+    ['2026-01-01T09:00:00+00:00','2026-01-01T09:00:00.000000+00:00'],
+    ['2026-01-01T18:00:00+09:00','2026-01-01T09:00:00+00:00'],
+    ['2026-01-01T09:00:00.123456+00:00','2026-01-01T09:00:00.123456+00:00']
+  ];
+  for(const [x,y] of sameInstant)for(const [first,second] of [[x,y],[y,x]]){
+    const a=news(5,{updated_at:first});const b=news(6,{updated_at:second});
+    // [b,a] 는 작은 id 가 입력상 뒤인 방향이다.
+    for(const input of [[a,b],[b,a]]){
+      const items=await itemsOf(input);
+      assert.deepEqual(items.map(r=>r.id),[uid(5),uid(6)],`${first} = ${second}`);
+    }
+  }
+});
+
+test('h-iii) event_date desc · 날짜 없는 행(키 누락·undefined·null·빈 문자열)은 맨 뒤 · 그 안에서 updated_at desc 다음 id asc · 입력 순서 무관',async()=>{
+  // 날짜 있는 행: updated_at 이 오래된 행이 event_date 는 더 늦다.
+  const late=news(20,{event_date:'2026-12-12',updated_at:'2026-01-01T09:00:00+00:00'});
+  const early=news(21,{event_date:'2026-12-11',updated_at:'2026-12-01T09:00:00.000001+00:00'});
+  // 날짜 없는 행 네 모양. id 는 시각 순서와 반대로 줘서 id 만 보면 틀리게 한다.
+  const missing=without(news(13,{updated_at:'2026-12-17T00:00:00.000003+00:00'}),'event_date');
+  const undef=news(12,{event_date:undefined,updated_at:'2026-12-17T00:00:00.000002+00:00'});
+  const nul=news(11,{event_date:null,updated_at:'2026-12-17T00:00:00+00:00'});
+  const empty=news(10,{event_date:'',updated_at:'2026-12-17T09:00:00+09:00'}); // nul 과 같은 시각 → id asc 로 empty(10) 먼저
+  assert.equal('event_date' in missing,false);
+  const expected=[late,early,missing,undef,empty,nul].map(r=>r.id);
+  const input=[nul,empty,early,undef,late,missing];
+  for(const order of [input,[...input].reverse()]){
+    const items=await itemsOf(order);
+    assert.deepEqual(items.map(r=>r.id),expected);
+  }
+});
+
+test('h-iv) updates 는 마이크로초까지 늦은 묶음 값을 고르고 같은 시각 다른 모양이면 묶음 순서와 무관하게 코드포인트가 큰 값',async()=>{
+  const updatesOf=async rows=>{
+    const {deps}=makeDeps({rows});
+    const res=await buildDashboardResponse({id:'synthetic-user'},deps,NOW);
+    assert.equal(res.status,200);
+    assert.equal(isDashboardSnapshot(res.body),true);
+    return res.body.updates;
+  };
+  const tx=t=>row('transaction',30,{updated_at:t});
+  const nw=t=>news(31,{updated_at:t});
+  const pt=t=>row('benefit',32,{title:'합성포인트A',category:'points',updated_at:t});
+  const T1='2026-12-18T00:00:00.000001+00:00',T2='2026-12-18T00:00:00.000002+00:00';
+  // 거래가 1마이크로초 늦다.
+  let u=await updatesOf({transaction:[tx(T2)],news:[nw(T1)]});
+  assert.equal(u.home,T2);assert.equal(u.finance,T2);assert.equal(u.news,T1);
+  // 뉴스가 1마이크로초 늦다(포인트는 뉴스보다 1마이크로초 이르다).
+  u=await updatesOf({transaction:[tx(T1)],news:[nw(T2)],points:[pt(T1)]});
+  assert.equal(u.home,T2);assert.equal(u.journal,T2);assert.equal(u.finance,T1);assert.equal(u.benefits,T1);
+  // 소수 0 생략 모양: '…:00+00:00' 이 '….000001+00:00' 보다 이르다.
+  u=await updatesOf({transaction:[tx('2026-12-18T00:00:00+00:00')],news:[nw('2026-12-18T00:00:00.000001+00:00')]});
+  assert.equal(u.home,'2026-12-18T00:00:00.000001+00:00');
+  // 같은 밀리초 안에서 늦은 쪽 문자열이 코드포인트로는 더 작은 경우(오프셋 다름): 시각으로 골라야 한다.
+  const LATER='2026-12-18T00:00:00.000002+00:00',EARLIER_BIG='2026-12-18T09:00:00.000001+09:00';
+  assert.ok(EARLIER_BIG>LATER);assert.equal(Date.parse(EARLIER_BIG),Date.parse(LATER));
+  u=await updatesOf({transaction:[tx(LATER)],news:[nw(EARLIER_BIG)]});
+  assert.equal(u.home,LATER);
+  u=await updatesOf({transaction:[tx(EARLIER_BIG)],news:[nw(LATER)],points:[pt(EARLIER_BIG)]});
+  assert.equal(u.home,LATER);assert.equal(u.journal,LATER);
+  // 같은 시각 다른 모양: 묶음 값을 서로 바꿔도 같은 문자열.
+  const A='2026-12-18T09:00:00+09:00',B='2026-12-18T00:00:00+00:00';
+  for(const [txT,newsT] of [[A,B],[B,A]]){
+    u=await updatesOf({transaction:[tx(txT)],news:[nw(newsT)]});
+    assert.equal(u.home,A,`거래 ${txT} · 뉴스 ${newsT}`);
+  }
+  for(const [ptT,newsT] of [[A,B],[B,A]]){
+    u=await updatesOf({news:[nw(newsT)],points:[pt(ptT)]});
+    assert.equal(u.journal,A,`포인트 ${ptT} · 뉴스 ${newsT}`);
+  }
+  // 하나만 있고 나머지 묶음이 비면(null) 그 값.
+  u=await updatesOf({news:[nw(T1)]});
+  assert.equal(u.home,T1);assert.equal(u.journal,T1);assert.equal(u.finance,null);assert.equal(u.benefits,null);
+});
+
+test('h-v) lib/dashboard-response.ts 는 compareTimeDesc 를 import 해 쓰고 localeCompare·Date.parse(b)-Date.parse(a) 가 없다',()=>{
+  const src=readFileSync(new URL('../lib/dashboard-response.ts',import.meta.url),'utf8');
+  assert.match(src,/import \{[^}]*\bcompareTimeDesc\b[^}]*\} from '\.\/dashboard-read\.ts'/);
+  assert.ok((src.match(/compareTimeDesc\(/g)??[]).length>=2,'items 정렬과 newest 둘 다 compareTimeDesc 를 부른다');
+  assert.ok(!src.includes('localeCompare'));
+  assert.ok(!src.includes('Date.parse(b)-Date.parse(a)'));
+  const readSrc=readFileSync(new URL('../lib/dashboard-read.ts',import.meta.url),'utf8');
+  assert.ok(readSrc.includes('export const compareTimeDesc'));
+});
+
 test('lib/dashboard-response.ts 는 next/* · @/ 를 import 하지 않고 기존 순서 식을 쓴다',()=>{
   const src=readFileSync(new URL('../lib/dashboard-response.ts',import.meta.url),'utf8');
   assert.doesNotMatch(src,/from '(next\/|@\/)/);
