@@ -238,7 +238,7 @@ const byteSort=rows=>[...rows].sort((a,b)=>(b.updated_at<a.updated_at?-1:b.updat
 test('12-1) 같은 밀리초 안의 마이크로초 차이도 updated_at desc 로 가르고, 입력 순서와 무관하다',async()=>{
   // PostgREST timestamptz 모양. Date.parse 로는 각 쌍이 동점이 된다.
   // PostgreSQL 은 소수 끝 0 을 생략하므로('…:00+00:00', '….5+00:00') 자릿수가 다른 쌍도 넣는다
-  // (이 쌍들은 route 35행 localeCompare 로도 순서가 뒤집힌다).
+  // (이 쌍들은 문자열 비교(localeCompare 등)로는 순서가 뒤집힌다. 응답 조립도 같은 compareTimeDesc 를 쓴다).
   const pairs=[
     ['2026-01-01T09:00:00.123001+00:00','2026-01-01T09:00:00.123999+00:00'],
     ['2026-01-01T09:00:00.000001+00:00','2026-01-01T09:00:00.000002+00:00'],

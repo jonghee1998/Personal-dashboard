@@ -2,7 +2,7 @@
 // 이 파일은 next/* 와 @/ 경로를 import 하지 않는다(tests 가 직접 import).
 // - 묶음 조회의 '모름'은 readDashboardRows(lib/dashboard-read.ts, 행 모양 규칙 isDashboardRow)가 실패로 판정 → 500 Read failed.
 // - 실행 기록(dashboard_sync_runs) 읽기 실패·모양 이상은 화면 값을 지우지 않고 sourceHealth(lastSource,null,…) 로 대체한다.
-import {readDashboardRows,type DashboardReadDeps,type Row} from './dashboard-read.ts';
+import {readDashboardRows,compareTimeDesc,type DashboardReadDeps,type Row} from './dashboard-read.ts';
 import {visibleDashboardItem} from './dashboard-visibility.ts';
 import {isReportedSyntheticId} from './ingest-integrity.ts';
 import {latestSourceTime,datasetFor} from './sync-audit.ts';
@@ -17,6 +17,24 @@ const NO_STORE={'Cache-Control':'no-store, max-age=0'};
 type CheckedRow=Row&{kind:string;external_id:string;updated_at:string;event_date?:string|null;metadata:Record<string,any>};
 type Attempt={status:string;received_at:string;source_as_of?:string|null};
 const isObject=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v);
+const codepoint=(a:string,b:string)=>a<b?-1:a>b?1:0;
+
+// items 순서(입력 순서와 무관): event_date desc(문자열 코드포인트, 없음·null·'' 은 '' 로 맨 뒤)
+// → updated_at desc(compareTimeDesc, 마이크로초·오프셋·소수 0 생략 반영) → id asc(코드포인트).
+function byEventDateThenUpdatedThenId(a:CheckedRow,b:CheckedRow):number{
+ return codepoint(b.event_date??'',a.event_date??'')||compareTimeDesc(a.updated_at,b.updated_at)||codepoint(a.id,b.id);
+}
+// 가장 늦은 시각. null 은 건너뛰고 전부 null 이면 null. 같은 시각(모양만 다름)이면 코드포인트가 큰 문자열.
+function newest(...values:(string|null)[]):string|null{
+ let best:string|null=null;
+ for(const v of values){
+  if(v===null)continue;
+  if(best===null){best=v;continue;}
+  const c=compareTimeDesc(best,v);
+  if(c>0||(c===0&&v>best))best=v;
+ }
+ return best;
+}
 
 // 실행 기록 응답 판정(여기 하나만). 첫 행만 쓰고, 모르는 모양이면 null(기록 없음과 같게 대체 값).
 function syncAttempt(result:unknown):Attempt|null{
@@ -41,11 +59,10 @@ export async function buildDashboardResponse(user:{id:string}|null,deps:Dashboar
  // isDashboardRow 를 통과한 행이라 kind·external_id·updated_at 이 문자열이다.
  const groups=[transactions,settlements,news,task,event,journal,subscriptions,points,applications] as CheckedRow[][];
  const stamp=(rows:Row[]):string|null=>rows[0]?.updated_at??null;
- const newest=(...values:(string|null)[])=>values.filter((v):v is string=>!!v).sort((a,b)=>Date.parse(b)-Date.parse(a))[0]??null;
  // Preserve event-date ordering in the UI after retrieving the latest saved records.
  // 카드 문자 거래는 피클AI 거래와 겹치면 화면에서 뺀다(lib/card-sms-merge.ts, DB 는 그대로).
  // 그다음 결제 취소(음수)를 원래 결제와 묶어 표시한다(lib/card-cancel.ts, DB 는 그대로).
- const items=annotateCardCancellations(mergeCardSmsTransactions(groups.flatMap(rows=>rows).filter(row=>visibleDashboardItem(row)&&!isReportedSyntheticId(row.external_id)))).sort((a,b)=>(b.event_date??'').localeCompare(a.event_date??'')||(b.updated_at??'').localeCompare(a.updated_at??''));
+ const items=annotateCardCancellations(mergeCardSmsTransactions(groups.flatMap(rows=>rows).filter(row=>visibleDashboardItem(row)&&!isReportedSyntheticId(row.external_id)))).sort(byEventDateThenUpdatedThenId);
  const source=(...datasets:string[])=>latestSourceTime(items.filter(row=>datasets.includes(datasetFor(row)??'')));
  const syncHealth=Object.fromEntries(await Promise.all(monitoredSources.map(async spec=>{
   const matching=items.filter(row=>datasetFor(row)===spec.dataset&&row.metadata?.source_system===spec.source);
