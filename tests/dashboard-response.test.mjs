@@ -120,7 +120,11 @@ const readFailures=[
   ['거래 첫 페이지 data 없음',{page:()=>({error:null})}],
   ['거래 두 번째 페이지 실패',{page:(after,call)=>call===1?ok(page500):{data:null,error:{message:'synthetic db error'}}}],
   ['거래 반복 커서(같은 페이지 반복)',{page:()=>ok(page500)}],
-  ['거래 페이지 throw',{page:()=>{throw new Error('synthetic throw');}}]
+  ['거래 페이지 throw',{page:()=>{throw new Error('synthetic throw');}}],
+  ['요청 조건 위반: points 묶음에 ai_subscription 행',{groups:{points:()=>ok([row('benefit',1,{category:'points'}),row('benefit',2,{category:'ai_subscription'})])}}],
+  ['요청 조건 위반: transaction 에 status deleted 행',{page:()=>ok([row('transaction',1),row('transaction',2,{status:'deleted'})])}],
+  ['요청 조건 위반: applications 묶음에 category 키 없는 행',{groups:{applications:()=>ok([row('benefit',1),without(row('benefit',2),'category')])}}],
+  ['요청 조건 위반: subscriptions 묶음에 category null 행',{groups:{subscriptions:()=>ok([row('benefit',1,{category:'ai_subscription'}),row('benefit',2,{category:null})])}}]
 ];
 for(const [name,spec] of readFailures){
   test('d) 조회 실패 → 500 Read failed · no-store · 실행 기록 안 읽음: '+name,async()=>{
@@ -133,6 +137,15 @@ for(const [name,spec] of readFailures){
   });
 }
 test('d) 조회 실패 종류가 10종 이상이다',()=>assert.ok(readFailures.length>=10));
+
+test('g) subscriptions 에 정상 ai_subscription 행이 있으면 200',async()=>{
+  const sub=row('benefit',5,{title:'합성구독A',category:'ai_subscription',updated_at:'2026-12-18T00:40:00.000Z'});
+  const {deps}=makeDeps({rows:{...NORMAL,subscriptions:[sub]}});
+  const res=await buildDashboardResponse({id:'synthetic-user'},deps,NOW);
+  assert.equal(res.status,200);
+  assert.equal(res.headers['Cache-Control'],NO_STORE);
+  assert.ok(res.body.items.some(x=>x.id===sub.id));
+});
 
 // e) 실행 기록 읽기 실패는 화면 값 유지
 const syncFailures=[

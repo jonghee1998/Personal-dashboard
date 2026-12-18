@@ -40,14 +40,15 @@ export async function POST(req:NextRequest){
  const parsed=createTaskSchema.safeParse(json);
  if(!parsed.success)return NextResponse.json({error:'Invalid task'},{status:400});
  try{
+   const externalId='manual-'+crypto.randomUUID();
    const {data,error}=await adminDb().from('dashboard_items').insert({
-     user_id:user.id,kind:'task',external_id:'manual-'+crypto.randomUUID(),
+     user_id:user.id,kind:'task',external_id:externalId,
      title:parsed.data.title,description:null,amount:null,currency:'KRW',
      status:'pending',category:'할 일',source:'직접 추가',event_date:null,
      due_date:null,url:null,metadata:{created_manually:true}
    }).select().single();
    if(error||!data)return NextResponse.json({error:'Create failed'},{status:400});
-   if(!isCreatedTaskResult(data,parsed.data.title,user.id))return NextResponse.json(WRITE_UNVERIFIED,{status:500,headers:{'Cache-Control':'no-store'}});
+   if(!isCreatedTaskResult(data,parsed.data.title,externalId,user.id))return NextResponse.json(WRITE_UNVERIFIED,{status:500,headers:{'Cache-Control':'no-store'}});
    return NextResponse.json({item:data},{status:201});
  }catch{return NextResponse.json({error:'Create failed'},{status:500})}
 }
