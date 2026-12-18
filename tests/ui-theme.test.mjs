@@ -48,8 +48,8 @@ test('installment label on every transaction row is 10px in --ui-installment',()
  assert.match(css,/\.dailyTransaction \.dailyInstallment\{font-size:10px;color:var\(--ui-installment\)\}/);
  assert.match(css,/\.financeTransactionAmount small\{font-size:10px\}/);
  assert.match(css,/\.financeTransactionAmount \.financeInstallment\{color:var\(--ui-installment\)\}/);
- assert.match(comp('daily-spending.tsx'),/<small className="dailyInstallment">\{installmentLabel\(x\)\}\{installment\?' · 일 합계 제외':''\}<\/small>/);
- assert.match(comp('finance-activity.tsx'),/<small className="financeInstallment">\{installmentLabel\(item\)\}<\/small>/);
+ assert.match(comp('daily-spending.tsx'),/<small className="dailyInstallment">\{installmentLabel\(x\)\}\{installment\?installmentDayNote\(x\):''\}\{cancelNote\(x\)\}<\/small>/);
+ assert.match(comp('finance-activity.tsx'),/<small className="financeInstallment">\{installmentLabel\(item\)\}\{cancelNote\(item\)\}<\/small>/);
 });
 
 test('chart tooltip uses manwon format without 원',()=>{

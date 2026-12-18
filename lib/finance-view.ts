@@ -1,6 +1,7 @@
 import {paymentTime} from './transaction-time.ts';
 import {addDays, billingCycle, dateAt, dayNumber, earlier, installmentInfo, koreanDate} from './billing-cycle.ts';
-import {estimateBill, isStatementLine, splitBillLines, statementInstallmentTotal, statementLineType, statementsByMonth, type PlannedLine, type Statement, type StatementLineType} from './card-bill.ts';
+import {spendAmount} from './card-cancel.ts';
+import {approvalSchedule, estimateBill, isStatementLine, splitBillLines, statementInstallmentTotal, statementLineType, statementsByMonth, type PlannedLine, type Statement, type StatementLineType} from './card-bill.ts';
 
 export {billingCycle, installmentInfo, koreanDate};
 
@@ -215,23 +216,43 @@ export function cycleBasisNote(group: {basis: BillBasis; status: CycleStatus; pl
   return group.plannedTotal ? `예상 · 정해진 돈 ${won(group.plannedTotal)} + 새 결제 ${won(group.freshTotal)}` : '예상 · 승인 내역 기준';
 }
 
+/**
+ * 할부 승인을 결제한 날 일 합계에 넣을 금액: 원금이 아니라 월 납부액(월별 예상 approvalSchedule 1회차와 같은 계산).
+ * 개월 수나 금액을 모르면 나눌 수 없어 null(일 합계에서 뺀다).
+ */
+export function installmentDayAmount(tx: FinanceTransaction): number | null {
+  // 취소된 만큼 뺀 금액으로 나눈다(card-cancel.ts). 전체 취소면 0.
+  const first = approvalSchedule({...tx, amount: spendAmount(tx)})[0];
+  return first?.installment && first.of !== null && first.amount !== null ? first.amount : null;
+}
+
+/** 일별 거래 줄의 할부 표기 뒤에 붙는 말: 일 합계에 들어간 월 납부액, 모르면 '일 합계 제외'. */
+export function installmentDayNote(tx: FinanceTransaction) {
+  const amount = installmentDayAmount(tx);
+  return amount === null ? ' · 일 합계 제외' : ` · 일 합계 ${amount.toLocaleString('ko-KR')}원`;
+}
+
 function summarizeDay<T extends FinanceTransaction>(items: readonly T[], covered: boolean) {
   const lumpRows: T[] = [];
   const installmentRows: T[] = [];
-  if (!covered) return {status: 'no_coverage' as const, lumpRows, installmentRows, lumpTotal: null};
+  if (!covered) return {status: 'no_coverage' as const, lumpRows, installmentRows, lumpTotal: null, total: null};
   let lumpTotal = 0;
+  let installmentShare = 0;
   let missing = false;
   for (const item of items) {
-    if (installmentInfo(item).installment) installmentRows.push(item);
-    else {
+    if (installmentInfo(item).installment) {
+      installmentRows.push(item);
+      installmentShare += installmentDayAmount(item) ?? 0;
+    } else {
       lumpRows.push(item);
-      if (item.amount === null) missing = true;
-      else lumpTotal += item.amount;
+      const amount = spendAmount(item);
+      if (amount === null) missing = true;
+      else lumpTotal += amount;
     }
   }
   return missing
-    ? {status: 'amount_missing' as const, lumpRows, installmentRows, lumpTotal: null}
-    : {status: 'ok' as const, lumpRows, installmentRows, lumpTotal};
+    ? {status: 'amount_missing' as const, lumpRows, installmentRows, lumpTotal: null, total: null}
+    : {status: 'ok' as const, lumpRows, installmentRows, lumpTotal, total: lumpTotal + installmentShare};
 }
 
 export function dayRows<T extends FinanceTransaction>(
@@ -255,7 +276,7 @@ export function dayTotals(transactions: readonly FinanceTransaction[], year: num
   const lastDay = Number(dateAt(year, month + 1, 0).slice(8, 10));
   for (let day = 1; day <= lastDay; day++) {
     const date = dateAt(year, month, day);
-    totals[day] = summarizeDay(byDate.get(date) ?? [], coverageDay !== null && date <= coverageDay).lumpTotal;
+    totals[day] = summarizeDay(byDate.get(date) ?? [], coverageDay !== null && date <= coverageDay).total;
   }
   return totals;
 }
@@ -272,7 +293,7 @@ export function memoSearch<T extends FinanceTransaction>(transactions: readonly 
   const needle = normalize(query);
   const items = needle ? transactions.filter(tx => !isStatementLine(tx)).filter(({metadata}) =>
     typeof metadata.memo === 'string' && normalize(metadata.memo).includes(needle)) : [];
-  return {items, total: items.reduce((sum, item) => sum + (item.amount ?? 0), 0)};
+  return {items, total: items.reduce((sum, item) => sum + (spendAmount(item) ?? 0), 0)};
 }
 
 /** Pass one contiguous segment of plotted coordinates per call. */
@@ -302,7 +323,7 @@ export function categoryGroups<T extends FinanceTransaction & {category?: string
     const category = item.category?.trim() || '기타';
     const group = groups.get(category) ?? {items: [], total: 0, count: 0};
     group.items.push(item);
-    group.total += item.amount ?? 0;
+    group.total += spendAmount(item) ?? 0;
     group.count += detailRows(item).length || 1;
     groups.set(category, group);
   }

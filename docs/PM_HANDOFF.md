@@ -1,8 +1,9 @@
 # PM 인수인계
 
-_마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
+_마지막 갱신: 2026-12-12 (카드 문자 수신·카드 명세서 반영)_
 
 ## 현재 상태
+- 2026-12-12 리뷰 지적 손질(테스트만): `tests/ingest-v2-cutover-doc.test.mjs`가 (5) 되돌리기 제목을 끝까지 맞추고(`되돌리기 삭제됨` 등은 실패), card_sms 혼합 본문 422 줄에 숫자 `version` 2를 확인. 가짜 Supabase 실행 조회(`scripts/screens/api-auth.mjs`)는 user_id·dataset·source_system·run_id를 `eq.`로만 받음(앱과 같음). 테스트 `tests/api-ingest-screen.test.mjs`.
 - 2026-12-12 보안 알림 대응: GitHub 보안 알림(Dependabot alerts)을 켜자 postcss 4건(높음 2, Next가 묶어 쓰는 8.4.31)과 zod 1건(높음, 큰 배열 검사 때 메모리 고갈)이 뜸. postcss는 `package.json` `overrides`로 8.5.35, zod는 3.25.76 → 4.6.7(큰 버전). 코드 변경은 `lib/ingest-v2.ts` 두 곳(zod 4 문법: `z.record(z.string(), …)`, `code:'custom'`). 테스트 `tests/dependency-floor.test.mjs`(잠금 파일의 postcss 8.5.23·zod 4.6.6 이상).
 - 2026-12-12 보안 헤더: `next.config.ts` `headers()`로 모든 경로에 기본 네 가지(허브 상황판 2.41.0·점검 S3와 같음). 테스트 `tests/security-headers.test.mjs`. CSP는 사람이 정함.
 - 진행 단계 1~12단계 완료. 11단계(디자인)는 #104(화이트·블루 새 디자인)와 Run #119(통합 검수·옛 CSS 정리)로 끝냈다.
@@ -27,6 +28,7 @@ _마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
 - 2026-11-24 확인: 운영 DB에 `dashboard_backfill_batches` 표가 없었다. `BACKFILL_APPLY_ENABLED`는 없다. 피클AI는 일회성 4개 경로를 부르지 않는다.
 
 ## 장애·원인
+- 2026-12-18: CI 화면 테스트 스크린샷이 매번 "No files were found"로 안 남음 → 원인: upload-artifact@v4가 숨김 폴더(`.screens/`)를 기본으로 뺌. 조치: ci.yml 업로드에 `include-hidden-files: true` (허브 엔진 2.104.1, 재발 방지: 허브 workflow-lint 테스트 + 설정 점검 6번).
 - 2026-12-11: `orchestrator`·`pm-merge`가 `pull_request_target`으로 깰 때마다 startup_failure(2026-12-03부터). 원인: GitHub이 2026-12-02부터 공개 저장소에서 이 이벤트를 막음. 조치: 허브 엔진 2.23.4에 맞춰 호출 파일에서 뺌(반영은 push(main)로 바로, 반영 없이 닫은 최종 PR은 다음 순찰이 취소). 재발 방지: 허브 `check-projects` E2가 이 트리거를 쓰면 ❌.
 - 2026-11-24: 운영 Supabase 무료 플랜 활성 2개 한도로 개발 프로젝트 일시정지 → 개발 DB 검증을 CI Postgres(`db` 잡)로 대체.
 - (멈춤·실패가 생기면 날짜·증상·원인·조치를 한 줄씩 더한다 — 허브 NEW_PROJECT 4장 3번)
@@ -37,6 +39,7 @@ _마지막 갱신: 2026-12-11 (카드 문자 수신·카드 명세서 반영)_
   - 검수에서 확인한 사실: `/api/ingest` 의 저장은 v2 전용(입력은 v2 본문과 카드 문자, `docs/INGEST_V2.md` ⑫), 운영 DB 마이그레이션 4→5 는 2026-11-25 운영자가 적용(supabase/README.md), 개발 DB 확인은 CI Postgres(`db` 잡), 피클AI 는 매일 07:20 전송·화면 지연 경계는 08:00(`docs/INGEST_V2.md` ⑧).
   - 지금 돌고 있는 Run 의 진행 상태는 이 문서에 적지 않고 오케스트레이터(orch Issue·상황판)를 본다.
 - 문서 정리(2026-12-11): 로드맵 0.5 엔진 표기를 @engine-stable 방식으로 고쳤고, 수신 규격(`docs/INGEST_V2.md`)의 백필·되돌리기 문구도 현재 쓰기 경로에 맞췄다. ci.yml 의 옛 atomic-backfill 분기는 보호 경로(.github/)라 PM PR 몫으로 남김.
+- 2026-12-12 12단계 검수 지적(운영 매뉴얼 환경변수 오류 응답) 반영 — 서비스 키 누락은 items POST 500 `Create failed`·ingest v2 503 `Ingest unavailable`, 사용자 ID 누락은 503 `Server not configured`, 검사는 tests/ops-docs-consistency.test.mjs.
 - 아래는 11단계 마무리 기록.
   - #104(11단계 새 디자인): 사용자가 디자인 캔버스에서 시안·톤(화이트·블루)을 확정했고, 운영에 반영됐다. 사양 대조표는 `docs/DESIGN_V2.md`.
   - Run #119(11단계 마무리): Step 1 통합 검수·보완, Step 2 화면 비교 도구, Step 3 옛 테마 CSS 정리(화면 비교 통과), Step 4 done 표시·이 문서 정리.
