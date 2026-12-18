@@ -266,3 +266,137 @@ test('이름이 달라도 날짜·금액이 같은 samsungcard 원장이 하나�
  assert.deepEqual(out.map(x=>x.id),['L1']);
  assert.equal(out[0].metadata.memo,'정산예정');
 });
+
+// ---- 전체 후보 쌍 점수 순 1:1 배정(입력 순서 A→B, B→A 와 상관없음) ----
+const withMemo=(row,memo)=>({...row,metadata:{...row.metadata,memo}});
+const noId=row=>{const {id,...rest}=row;return rest;};
+const idSet=out=>out.map(x=>x.id).sort();
+const B_TEXT=KAKAO.replace('합성가맹점A','합성가맹점B').replace('누적9,800원','누적9,990원');
+
+test('같은 시각 경합: 같은 가맹점 문자가 원장을 가져가고, 입력 순서와 상관없다',()=>{
+ const a=withMemo(smsRow(KAKAO),'정산예정A');
+ const b=withMemo(smsRow(B_TEXT),'정산예정B');
+ assert.notEqual(a.id,b.id);
+ for(const order of [[a,b],[b,a]]){
+  const out=mergeCardSmsTransactions([...order,early(1)]);
+  assert.equal(byId(out,'L1').metadata.memo,'정산예정A');
+  assert.deepEqual(idSet(out),[b.id,'L1'].sort()); // as_of 19:00 이 문자 시각보다 일러 B 는 남는다
+  // 원장 as_of 가 22:00 이면 짝 없는 B 는 cutoff 로 숨는다
+  const late=mergeCardSmsTransactions([...order,ledger(1)]);
+  assert.deepEqual(late.map(x=>x.id),['L1']);
+  assert.equal(late[0].metadata.memo,'정산예정A');
+ }
+});
+
+test('승인 시각이 다른 경합: 원장 시각에 더 가까운 늦은 문자가 짝이 되고 이른 문자는 남는다',()=>{
+ const earlySms=withMemo(smsRow(KAKAO.replace('19:51','19:40').replace('누적9,800원','누적9,700원')),'이른문자');
+ const lateSms=withMemo(smsRow(KAKAO),'늦은문자');
+ assert.notEqual(earlySms.id,lateSms.id);
+ for(const order of [[earlySms,lateSms],[lateSms,earlySms]]){
+  const out=mergeCardSmsTransactions([...order,early(1)]);
+  assert.equal(byId(out,'L1').metadata.memo,'늦은문자');
+  assert.deepEqual(idSet(out),[earlySms.id,'L1'].sort());
+ }
+});
+
+test('같은 가맹점·시각·금액 문자 두 건이면 id 가 앞선 문자의 메모가 이어진다(메모 순서보다 id 가 먼저)',()=>{
+ const x=smsRow(KAKAO),y=smsRow(KAKAO.replace('누적9,800원','누적9,990원'));
+ assert.notEqual(x.id,y.id);
+ const [lo,hi]=String(x.id)<String(y.id)?[x,y]:[y,x];
+ // 메모 사전순은 id 사전순과 반대: id 가 앞선 lo 에 사전순으로 뒤인 메모
+ const loM=withMemo(lo,'정산예정B'),hiM=withMemo(hi,'정산예정A');
+ for(const order of [[loM,hiM],[hiM,loM]]){
+  const out=mergeCardSmsTransactions([...order,early(1)]);
+  assert.equal(byId(out,'L1').metadata.memo,'정산예정B');
+  assert.deepEqual(idSet(out),[hi.id,'L1'].sort());
+ }
+});
+
+test('문자 2건·원장 2건: 문자 순서 2 × 원장 순서 2 = 4가지 모두 같은 결과',()=>{
+ const a=withMemo(smsRow(KAKAO),'메모A');
+ const b=withMemo(smsRow(KAKAO.replace('19:51 합성가맹점A','20:30 합성가맹점B').replace('누적9,800원','누적9,990원')),'메모B');
+ const l1=early(1);
+ const l2=early(2,{title:'합성가맹점B',metadata:{approved_at:'2026-12-08T20:30:00+09:00'}});
+ const results=[];
+ for(const s of [[a,b],[b,a]])for(const l of [[l1,l2],[l2,l1]]){
+  const out=mergeCardSmsTransactions([...s,...l]);
+  results.push({ids:idSet(out),m1:byId(out,'L1').metadata.memo,m2:byId(out,'L2').metadata.memo});
+ }
+ assert.equal(results.length,4);
+ for(const r of results)assert.deepEqual(r,{ids:['L1','L2'],m1:'메모A',m2:'메모B'});
+});
+
+test('문자 id 없음 경합: 예외 없이 메모 순으로 정하고 다른 문자는 남는다',()=>{
+ const a=noId(withMemo(smsRow(KAKAO),'정산예정A'));
+ const b=noId(withMemo(smsRow(KAKAO.replace('누적9,800원','누적9,990원')),'정산예정B'));
+ assert.ok(!('id' in a)&&!('id' in b));
+ for(const order of [[a,b],[b,a]]){
+  const out=mergeCardSmsTransactions([...order,early(1)]);
+  assert.equal(byId(out,'L1').metadata.memo,'정산예정A');
+  const rest=out.filter(x=>x.id!=='L1');
+  assert.equal(rest.length,1);
+  assert.equal(rest[0].metadata.memo,'정산예정B');
+ }
+});
+
+test('원장 id 없음 경합: 메모 없는 원장이 문자 메모를 승계하고 원래메모 원장은 그대로',()=>{
+ const plain=noId(early(1)),memoL=noId(early(2,{metadata:{memo:'원래메모'}}));
+ for(const order of [[plain,memoL],[memoL,plain]]){
+  const out=mergeCardSmsTransactions([memoSms(),...order]);
+  assert.equal(out.length,2);
+  assert.deepEqual(out.map(x=>x.metadata.memo).sort(),['원래메모','정산예정'].sort());
+  assert.ok(out.every(x=>x.metadata.source_system==='samsungcard'));
+ }
+});
+
+test('원장 시각만 다른 동점(±1분): 승인 시각이 이른 원장이 메모를 승계',()=>{
+ const l50=noId(early(1,{metadata:{approved_at:'2026-12-08T19:50:00+09:00'}}));
+ const l52=noId(early(1,{metadata:{approved_at:'2026-12-08T19:52:00+09:00'}}));
+ for(const order of [[l50,l52],[l52,l50]]){
+  const out=mergeCardSmsTransactions([memoSms(),...order]);
+  assert.equal(out.length,2);
+  const at=t=>out.find(x=>x.metadata.approved_at===`2026-12-08T${t}:00+09:00`);
+  assert.equal(at('19:50').metadata.memo,'정산예정');
+  assert.equal(at('19:52').metadata.memo,undefined);
+ }
+});
+
+test('문자 as_of 만 다른 동점: as_of 가 이른 문자가 짝이 되고 늦은 문자는 cutoff 뒤라 남는다',()=>{
+ const mk=(asOf,memo)=>{const r=noId(withMemo(smsRow(KAKAO),memo));const {approved_at,...m}=r.metadata;return {...r,metadata:{...m,as_of:asOf}};};
+ // 메모 사전순과 as_of 순서를 반대로 둬서 as_of 가 메모보다 먼저 쓰임을 보인다
+ const before=mk('2026-12-08T19:30:00+09:00','정산예정B');
+ const after=mk('2026-12-08T20:30:00+09:00','정산예정A');
+ assert.ok(!('approved_at' in before.metadata));
+ const l=early(1,{metadata:{as_of:'2026-12-08T20:00:00+09:00'}});
+ for(const order of [[before,after],[after,before]]){
+  const out=mergeCardSmsTransactions([...order,l]);
+  assert.equal(byId(out,'L1').metadata.memo,'정산예정B');
+  assert.equal(out.length,2);
+  const rest=out.find(x=>x.id!=='L1');
+  assert.equal(rest.metadata.as_of,'2026-12-08T20:30:00+09:00');
+  assert.equal(rest.metadata.memo,'정산예정A');
+ }
+});
+
+test('내용만 다른 동점: 메모만 다른 원장은 같은 출력, category 만 다른 원장은 rowKey 로 정한다',()=>{
+ const m1=early(1,{metadata:{memo:'원래메모A'}}),m2=early(1,{metadata:{memo:'원래메모B'}});
+ const outs=[[m1,m2],[m2,m1]].map(order=>mergeCardSmsTransactions([memoSms(),...order]));
+ for(const out of outs){
+  assert.deepEqual(out.map(x=>x.id),['L1','L1']); // 문자 숨김
+  assert.deepEqual(out.map(x=>x.metadata.memo).sort(),['원래메모A','원래메모B']); // 승계 없음
+ }
+ const c1=noId(early(1,{category:'합성분류A'})),c2=noId(early(1,{category:'합성분류B'}));
+ const cats=[[c1,c2],[c2,c1]].map(order=>{
+  const out=mergeCardSmsTransactions([memoSms(),...order]);
+  assert.equal(out.length,2);
+  return out.find(x=>x.metadata.memo==='정산예정').category;
+ });
+ assert.deepEqual(cats,['합성분류A','합성분류A']);
+});
+
+test('id 가 모두 없는 문자·원장 1:1 도 예외 없이 짝지어 문자가 숨는다',()=>{
+ const out=mergeCardSmsTransactions([noId(memoSms()),noId(early(1))]);
+ assert.equal(out.length,1);
+ assert.equal(out[0].metadata.source_system,'samsungcard');
+ assert.equal(out[0].metadata.memo,'정산예정');
+});
