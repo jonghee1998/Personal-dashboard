@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "run": {
+    "run_id": "00000000-0000-4000-8000-000000000001",
+    "dataset": "transactions",
+    "source_system": "samsungcard",
+    "source_as_of": "2026-01-01T09:00:00+09:00",
+    "collected_at": "2026-01-01T09:10:00+09:00",
+    "status": "success",
+    "error_code": null
+  },
+  "items": [
+    {
+      "kind": "transaction",
+      "external_id": "txn-000001",
+      "title": "합성가맹점A",
+      "amount": 1000,
+      "event_date": "2026-01-01",
+      "metadata": {
+        "environment": "production",
+        "is_synthetic": false,
+        "source_system": "samsungcard",
+        "verification_source": "card_approval_ledger",
+        "source_record_id": "apv-000001",
+        "as_of": "2026-01-01T09:00:00+09:00",
+        "verified_at": "2026-01-01T09:05:00+09:00",
+        "run_id": "00000000-0000-4000-8000-000000000001"
+      }
+    },
+    {
+      "kind": "transaction",
+      "external_id": "txn-000002",
+      "title": "합성가맹점B",
+      "amount": 2500,
+      "event_date": "2026-01-01",
+      "metadata": {
+        "environment": "production",
+        "is_synthetic": false,
+        "source_system": "samsungcard",
+        "verification_source": "card_approval_ledger",
+        "source_record_id": "apv-000002",
+        "as_of": "2026-01-01T09:00:00+09:00",
+        "verified_at": "2026-01-01T09:05:00+09:00",
+        "run_id": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  ],
+  "manifest": {"item_count": 2, "amount_total": 3500}
+}
