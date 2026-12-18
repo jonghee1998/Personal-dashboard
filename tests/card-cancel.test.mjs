@@ -141,7 +141,9 @@ test('명세서 줄·다른 출처 거래·뉴스는 묶지 않는다',()=>{
 
 test('화면 경로: /api/dashboard 가 문자 합치기 뒤에 취소 묶기를 하고, 일별·월별 목록이 취소 설명을 보인다',()=>{
  const route=readFileSync(new URL('../app/api/dashboard/route.ts',import.meta.url),'utf8');
- assert.match(route,/annotateCardCancellations\(mergeCardSmsTransactions\(/);
+ assert.match(route,/buildDashboardResponse\(/);
+ const response=readFileSync(new URL('../lib/dashboard-response.ts',import.meta.url),'utf8');
+ assert.match(response,/annotateCardCancellations\(mergeCardSmsTransactions\(/);
  for(const file of ['../components/dashboard/daily-spending.tsx','../components/dashboard/finance-activity.tsx']){
   const src=readFileSync(new URL(file,import.meta.url),'utf8');
   assert.match(src,/cancelNote\((x|item)\)/,file);
