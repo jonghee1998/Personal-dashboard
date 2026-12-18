@@ -378,6 +378,37 @@ test('문자 as_of 만 다른 동점: as_of 가 이른 문자가 짝이 되고 �
  }
 });
 
+test('문자 as_of 만 다른 동점(메모 포함 나머지 내용이 모두 같음): 출력 id 집합·승계 메모·남은 문자 as_of 가 입력 순서와 상관없다',()=>{
+ // 같은 문자 행에서 approved_at·id 를 지우고 as_of 만 바꾼다(as_of 가 undefined 면 키를 지운다).
+ const base=noId(withMemo(smsRow(KAKAO),'정산예정'));
+ const mk=asOf=>{const {approved_at,as_of,...m}=base.metadata;return {...base,metadata:asOf===undefined?m:{...m,as_of:asOf}};};
+ const l=early(1,{metadata:{as_of:'2026-12-08T20:00:00+09:00'}}); // cutoff 20:00
+ const T=hm=>`2026-12-08T${hm}:00+09:00`;
+ // [문자 as_of 두 개, 기대 출력 id 집합, 남은 문자 as_of(없으면 null)]
+ const cases=[
+  [[T('19:30'),T('20:30')],['L1',undefined],T('20:30')], // 이른 쪽 짝, 늦은 쪽 cutoff 뒤라 남음
+  [[T('20:30'),T('21:00')],['L1',undefined],T('21:00')], // 둘 다 cutoff 뒤: 이른 쪽 짝, 늦은 쪽 남음
+  [[T('19:10'),T('19:30')],['L1'],null],                 // 둘 다 cutoff 전: 이른 쪽 짝, 늦은 쪽 cutoff 로 숨김
+  [[undefined,T('20:30')],['L1',undefined],T('20:30')],  // as_of 없음('')이 먼저 짝, 20:30 은 남음
+  [[undefined,T('19:30')],['L1'],null]                   // as_of 없음이 먼저 짝, 19:30 은 cutoff 로 숨김
+ ];
+ for(const [[x,y],ids,restAsOf] of cases){
+  const a=mk(x),b=mk(y);
+  assert.ok(!('id' in a)&&!('approved_at' in a.metadata)&&!('approved_at' in b.metadata));
+  assert.notDeepEqual(a.metadata,b.metadata);
+  const {as_of:_a,...ra}=a.metadata,{as_of:_b,...rb}=b.metadata;
+  assert.deepEqual(ra,rb); // as_of 말고는 같다
+  for(const order of [[a,b],[b,a]]){
+   const out=mergeCardSmsTransactions([...order,l]);
+   assert.deepEqual(idSet(out),ids,`${x}/${y}`);
+   assert.equal(byId(out,'L1').metadata.memo,'정산예정');
+   const rest=out.filter(o=>o.id!=='L1');
+   if(restAsOf===null)assert.equal(rest.length,0);
+   else{assert.equal(rest.length,1);assert.equal(rest[0].metadata.as_of,restAsOf);assert.equal(rest[0].metadata.memo,'정산예정');}
+  }
+ }
+});
+
 test('내용만 다른 동점: 메모만 다른 원장은 같은 출력, category 만 다른 원장은 rowKey 로 정한다',()=>{
  const m1=early(1,{metadata:{memo:'원래메모A'}}),m2=early(1,{metadata:{memo:'원래메모B'}});
  const outs=[[m1,m2],[m2,m1]].map(order=>mergeCardSmsTransactions([memoSms(),...order]));
