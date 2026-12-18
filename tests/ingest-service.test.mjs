@@ -386,3 +386,198 @@ test('v2 category 생략 갱신은 기존 category 기준으로 규칙 검사(ef
  const upd=await run(v2([{kind:'benefit',external_id:'benefit-app-2',title:'합성신청B 갱신',metadata:appMeta}],appRun),app);
  assert.equal(upd.status,200,JSON.stringify(upd.body));assert.equal(app.rows.get('benefit:benefit-app-2').category,'youth');
 });
+
+// ---------------- 불완전한 DB 조회 응답 → v2failure(503 Ingest unavailable) ----------------
+// 매번 같은 페이지를 돌려준다. 커서 오류면 한 번만 읽고 'invalid page cursor' 로 끝나야 한다(반복 커서 오류로 끝나면 안 됨).
+const onePage=async page=>{let n=0;const r=await readAllPages(async()=>{n++;return {data:page,error:null};});r.fetches=n;return r;};
+const isFail=(r,label)=>{assert.equal(r.data,null,label);assert.ok(r.error instanceof Error,label);};
+const isCursorFail=(r,label)=>{isFail(r,label);assert.equal(r.error.message,'invalid page cursor',label);assert.equal(r.fetches,1,label);};
+
+test('readAllPages: next_after 키 누락·undefined·빈 문자열·숫자·둘째 페이지 누락 → data null·error',async()=>{
+ let calls=0;
+ const a=await readAllPages(async()=>{calls++;return {data:{rows:[{}]},error:null};});
+ isFail(a,'키 없음');assert.equal(calls,1);assert.equal(a.error.message,'invalid page cursor');
+ isCursorFail(await onePage({rows:[{}]}),'키 없음');
+ isCursorFail(await onePage({rows:[{}],next_after:undefined}),'undefined');
+ isCursorFail(await onePage({rows:[{}],next_after:''}),'빈 문자열');
+ isCursorFail(await onePage({rows:[{}],next_after:123}),'숫자');
+ for(const v of [{},['x'],true,false])isCursorFail(await onePage({rows:[{}],next_after:v}),JSON.stringify(v));
+ const afters=[];
+ const e=await readAllPages(async after=>{afters.push(after);return after===null?{data:{rows:[{id:'p1-0'}],next_after:'p1'},error:null}:{data:{rows:[{id:'p2-0'}]},error:null};});
+ isFail(e,'둘째 페이지 키 없음');assert.deepEqual(afters,[null,'p1']);
+});
+
+test('readAllPages: rows 원소가 null·배열·문자열·숫자면 invalid page, 명시적 next_after null 은 정상 종료',async()=>{
+ for(const bad of [null,[],'x',5]){
+  const r=await onePage({rows:[{},bad],next_after:null});
+  isFail(r,JSON.stringify(bad));assert.equal(r.error.message,'invalid page');
+ }
+ isFail(await onePage(null),'data null');
+ isFail(await onePage({rows:'x',next_after:null}),'rows 문자열');
+ const ok=await onePage({rows:[{id:'r1'},{id:'r2'},{}],next_after:null});
+ assert.equal(ok.error,null);assert.equal(ok.data.length,3);
+});
+
+// readExisting·readCandidates·readRun 결과를 테스트 안에서만 바꾼다.
+const mapExisting=(db,fn)=>{const read=db.deps.readExisting;db.deps.readExisting=async(...a)=>{const r=await read(...a);r.data.forEach(fn);return r;};};
+const mapCandidates=(db,fn)=>{const read=db.deps.readCandidates;db.deps.readCandidates=async(...a)=>{const r=await read(...a);r.data.forEach(fn);return r;};};
+const expectStage=async(body,db,stage,label)=>{
+ const out=await run(body,db);
+ assert.equal(out.kind,'v2failure',label+' '+JSON.stringify(out.body??''));assert.equal(out.stage,stage,label);
+ assert.ok(out.err instanceof Error,label);assert.equal(commits(db),0,label);
+ return out;
+};
+
+test('readExisting 행 필수 필드(kind·external_id·updated_at·status·currency·metadata) 누락 → status_lookup, commit 0회',async()=>{
+ const cases=[['kind 없음',r=>{delete r.kind;}],['external_id 없음',r=>{delete r.external_id;}],['updated_at 없음',r=>{delete r.updated_at;}],
+  ['status 없음',r=>{delete r.status;}],['currency 없음',r=>{delete r.currency;}],['id 없음',r=>{delete r.id;}],['metadata 없음',r=>{delete r.metadata;}],
+  ['metadata null',r=>{r.metadata=null;}],['metadata 배열',r=>{r.metadata=[];}],['status 숫자',r=>{r.status=1;}]];
+ for(const [label,fn] of cases){
+  const db=fakeDb([tx(1)]);mapExisting(db,fn);
+  const out=await expectStage(example('success'),db,'status_lookup',label);
+  assert.equal(out.err.message,'invalid existing row',label);
+ }
+ // 행 전체를 가진 기존 행은 기존대로 200
+ const ok=fakeDb([tx(1)]);
+ assert.equal((await run(example('success'),ok)).status,200);assert.equal(commits(ok),1);
+});
+
+test('readExisting 행 선택 열(description·amount·category·source·event_date·due_date·url) 키 누락·undefined·타입 불일치 → status_lookup, 모두 명시적 null 은 정상',async()=>{
+ const appMeta={...baseMeta,source_system:'application_receipt',verification_source:'official_receipt',receipt_id:'rcpt-000002',applied_at:'2026-01-01'};
+ const appRun={dataset:'applications',source_system:'application_receipt'};
+ // 요청 항목은 7개 선택 필드를 모두 생략한다.
+ const body=()=>v2([{kind:'benefit',external_id:'benefit-app-3',title:'합성신청C',metadata:appMeta}],appRun);
+ const initial=()=>fakeDb([{kind:'benefit',external_id:'benefit-app-3',title:'합성신청C',metadata:appMeta}]);
+ const fields=['description','amount','category','source','event_date','due_date','url'];
+ for(const f of fields){
+  let db=initial();mapExisting(db,r=>{delete r[f];});
+  await expectStage(body(),db,'status_lookup',f+' 키 없음');
+  db=initial();mapExisting(db,r=>{r[f]=undefined;});
+  await expectStage(body(),db,'status_lookup',f+' undefined');
+ }
+ for(const [label,fn] of [['amount 문자열',r=>{r.amount='5';}],['amount NaN',r=>{r.amount=NaN;}],['category 숫자',r=>{r.category=5;}],['url true',r=>{r.url=true;}],['event_date 객체',r=>{r.event_date={};}]]){
+  const db=initial();mapExisting(db,fn);
+  await expectStage(body(),db,'status_lookup',label);
+ }
+ // 7개 모두 명시적 null → 정상(commit 1회)
+ const ok=initial();let seen=null;mapExisting(ok,r=>{for(const f of fields)r[f]=null;seen=r;});
+ const out=await run(body(),ok);
+ assert.equal(out.status,200,JSON.stringify(out.body));assert.equal(commits(ok),1);
+ for(const f of fields)assert.equal(seen[f],null);
+ // 키가 있는 기존 행의 category 'points' 는 생략한 요청에서도 effectiveRecord 규칙 검사로 422(기존 동작 유지)
+ const pointsMeta={...baseMeta,source_system:'samsungcard',verification_source:'card_approval_ledger',source_record_id:'pt-000002',provider:'삼성카드'};
+ const pts=fakeDb([{kind:'benefit',external_id:'benefit-app-3',title:'합성포인트B',category:'points',amount:100,event_date:'2026-01-01',metadata:pointsMeta}]);
+ const viol=await run(body(),pts);
+ assert.equal(viol.status,422);assert.ok(viol.body.violations.some(v=>v.code==='SOURCE_NOT_ALLOWED'));assert.equal(commits(pts),0);
+});
+
+test('readCandidates 행 필수 필드 누락·SQL 계약(kind transaction·status archived 아님) 위반 → duplicate_lookup, commit 0회',async()=>{
+ const strongBody=()=>v2([tx(1,{metadata:strongMeta('apv-1')})]);
+ // 같은 행 갱신: 정상 후보면 200
+ const sameRow=()=>fakeDb([{...tx(1),metadata:strongMeta('apv-1')}]);
+ const ok=sameRow();
+ const out=await run(strongBody(),ok);
+ assert.equal(out.status,200,JSON.stringify(out.body));assert.equal(commits(ok),1);assert.equal(ok.calls.readCandidates.length,1);
+ for(const f of ['id','updated_at','kind','external_id','status','currency','metadata']){
+  const db=sameRow();mapCandidates(db,r=>{delete r[f];});
+  const bad=await expectStage(strongBody(),db,'duplicate_lookup',f+' 없음');
+  assert.equal(bad.err.message,'invalid candidate row',f);
+ }
+ for(const [label,fn] of [['metadata null',r=>{r.metadata=null;}],['metadata 배열',r=>{r.metadata=[];}],['id 숫자',r=>{r.id=1;}]]){
+  const db=sameRow();mapCandidates(db,fn);
+  await expectStage(strongBody(),db,'duplicate_lookup',label);
+ }
+ // 다른 행이 같은 원천 번호: 정상 후보(kind transaction·status active)는 409 DUPLICATE
+ const otherRow=()=>fakeDb([{...tx(2),status:'active',metadata:strongMeta('apv-1')}]);
+ const dupDb=otherRow();
+ const dup=await run(strongBody(),dupDb);
+ assert.equal(dup.status,409);assert.equal(dup.body.violations[0].code,'DUPLICATE_SOURCE_TRANSACTION');assert.equal(commits(dupDb),0);
+ // 값 하나만 SQL 계약과 다르면 중복 판정에서 조용히 빠지지 않고 duplicate_lookup
+ for(const [label,fn] of [['kind task',r=>{r.kind='task';}],['status archived',r=>{r.status='archived';}]]){
+  const db=otherRow();mapCandidates(db,fn);
+  await expectStage(strongBody(),db,'duplicate_lookup',label);
+  assert.equal(db.rows.get('transaction:txn-000001'),undefined,label);
+ }
+});
+
+const fullRecord=(body,over={})=>{const parsed=parseIngestV2(clone(body),NOW);return {run_id:body.run.run_id,dataset:body.run.dataset,source_system:body.run.source_system,status:'success',error_code:null,expected_count:parsed.manifest.item_count,payload_digest:parsed.payloadDigest,commit_source:'ingest_v2',accepted_count:parsed.manifest.item_count,...over};};
+const without=(o,k)=>{const c={...o};delete c[k];return c;};
+const staleDb=()=>fakeDb([{...tx(1),metadata:{...txMeta('apv-000001'),...later}}]);
+// 첫 readRun 은 first, 두 번째(conflictOr)는 second 를 돌려준다.
+const runSeq=(db,first,second)=>{let n=0;db.deps.readRun=async()=>{n++;return {data:n===1?first:second,error:null};};return ()=>n;};
+const expectRunLookup=async(body,db,label)=>{
+ const out=await run(body,db);
+ assert.equal(out.kind,'v2failure',label+' '+JSON.stringify(out.body??''));assert.equal(out.stage,'run_lookup',label);
+ assert.notEqual(out.status,200,label);assert.notEqual(out.status,409,label);
+ assert.equal(out.err.message,'invalid run record',label);assert.equal(commits(db),0,label);
+};
+
+test('readRun 최초 조회: 배열·문자열·true·{}·undefined·필수 필드 누락·다른 UUID 기록 → run_lookup, commit 0회',async()=>{
+ const body=example('success');const full=fullRecord(body);
+ // 정상 기록은 멱등 200
+ const okDb=fakeDb();runSeq(okDb,full,null);
+ const ok=await run(clone(body),okDb);assert.equal(ok.status,200);assert.equal(ok.body.idempotent,true);assert.equal(commits(okDb),0);
+ const cases=[['[]',[]],["'x'",'x'],['true',true],['{}',{}],['undefined',undefined],['숫자',5],
+  ...['run_id','dataset','source_system','accepted_count','status','commit_source','expected_count','payload_digest'].map(k=>[k+' 없음',without(full,k)]),
+  ['다른 UUID',{...full,run_id:'00000000-0000-4000-8000-000000000009'}],['다른 dataset',{...full,dataset:'tasks'}],['다른 source_system',{...full,source_system:'samsungcard_sms'}],
+  ['accepted_count 음수',{...full,accepted_count:-1}],['accepted_count 소수',{...full,accepted_count:1.5}],['expected_count 문자열',{...full,expected_count:'2'}],
+  ['payload_digest 숫자',{...full,payload_digest:1}],['commit_source 숫자',{...full,commit_source:1}],['status null',{...full,status:null}]];
+ for(const [label,record] of cases){
+  const db=fakeDb();runSeq(db,record,null);
+  await expectRunLookup(clone(body),db,label);
+  assert.equal(db.calls.readExisting.length,0,label);
+ }
+});
+
+test('readRun conflictOr 재조회: x·{}·run_id 또는 accepted_count 누락 기록 → run_lookup(멱등 200 으로 새지 않음)',async()=>{
+ const body=example('success');const full=fullRecord(body);
+ const partial={commit_source:'ingest_v2',status:'success',error_code:null,expected_count:2,payload_digest:full.payload_digest,dataset:'transactions',source_system:'samsungcard'};
+ for(const [label,record] of [["'x'",'x'],['{}',{}],['run_id·accepted_count 없음',partial],['run_id 없음',without(full,'run_id')],['accepted_count 없음',without(full,'accepted_count')],['다른 UUID',{...full,run_id:'00000000-0000-4000-8000-000000000009'}]]){
+  const db=staleDb();const count=runSeq(db,null,record);
+  await expectRunLookup(clone(body),db,label);assert.equal(count(),2,label);
+ }
+ // 재조회 정상 기록은 기존처럼 멱등 200
+ const db=staleDb();runSeq(db,null,full);
+ const ok=await run(clone(body),db);assert.equal(ok.status,200);assert.equal(ok.body.idempotent,true);assert.equal(commits(db),0);
+});
+
+test('readRun error_code 키 누락·undefined 기록 → 최초·재조회 모두 run_lookup, 명시적 null 은 멱등 200',async()=>{
+ const body=example('success');const full=fullRecord(body);
+ assert.equal(parseIngestV2(clone(body),NOW).run.error_code,null);
+ for(const [label,record] of [['error_code 없음',without(full,'error_code')],['error_code undefined',{...full,error_code:undefined}],['error_code 숫자',{...full,error_code:1}]]){
+  let db=fakeDb();runSeq(db,record,null);
+  await expectRunLookup(clone(body),db,'최초 '+label);
+  db=staleDb();runSeq(db,null,record);
+  await expectRunLookup(clone(body),db,'재조회 '+label);
+ }
+ for(const first of [true,false]){
+  const db=first?fakeDb():staleDb();runSeq(db,first?full:null,full);
+  const out=await run(clone(body),db);
+  assert.equal(out.status,200,String(first));assert.equal(out.body.idempotent,true);assert.equal(commits(db),0);
+ }
+});
+
+test('readRun run_id 는 UUID 대소문자 무시: 대문자 요청 + 소문자 기록 → 멱등 200, 한 글자 다른 UUID → run_lookup',async()=>{
+ const lower='abcdef00-0000-4000-8000-0000000000ab';const upper=lower.toUpperCase();
+ const body=v2(example('success').items,{run_id:upper});
+ assert.equal(parseIngestV2(clone(body),NOW).ok,true);
+ const record={...fullRecord(body),run_id:lower};
+ let db=fakeDb();runSeq(db,record,null);
+ let out=await run(clone(body),db);
+ assert.equal(out.status,200,JSON.stringify(out));assert.equal(out.body.idempotent,true);assert.equal(out.body.run.run_id,lower);assert.equal(commits(db),0);
+ db=staleDb();const count=runSeq(db,null,record);
+ out=await run(clone(body),db);
+ assert.equal(out.status,200,JSON.stringify(out));assert.equal(out.body.idempotent,true);assert.equal(count(),2);assert.equal(commits(db),0);
+ const other={...record,run_id:'abcdef00-0000-4000-8000-0000000000ac'};
+ db=fakeDb();runSeq(db,other,null);await expectRunLookup(clone(body),db,'최초 다른 UUID');
+ db=staleDb();runSeq(db,null,other);await expectRunLookup(clone(body),db,'재조회 다른 UUID');
+});
+
+test('deps 가 AbortError 를 던지면(readRun·readExisting·readCandidates) unexpected',async()=>{
+ const abort=()=>{const e=new Error('합성 시간 초과');e.name='AbortError';return e;};
+ for(const name of ['readRun','readExisting','readCandidates']){
+  const db=fakeDb();const err=abort();db.deps[name]=async()=>{throw err;};
+  const out=await run(v2([tx(1,{metadata:strongMeta('apv-1')})]),db);
+  assert.deepEqual(out,{kind:'v2failure',stage:'unexpected',err},name);assert.equal(commits(db),0,name);
+ }
+});
