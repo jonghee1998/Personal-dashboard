@@ -39,12 +39,18 @@ export function sourceHealth(lastSource:unknown,attempt:Attempt|null,now=new Dat
  return {state,last_source_at:source,last_attempt_at:lastAttempt,last_status:status};
 }
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
-const timestampMap=(v:unknown)=>object(v)&&Object.values(v).every(x=>x===null||validTime(x));
+export const DASHBOARD_TIME_KEYS=['home','finance','news','benefits','journal','subscriptions','points','applications'] as const;
+const timestampMap=(v:unknown)=>object(v)&&DASHBOARD_TIME_KEYS.every(k=>Object.prototype.hasOwnProperty.call(v,k))&&Object.values(v).every(x=>x===null||validTime(x));
+const optional=(x:unknown,ok:(y:unknown)=>boolean)=>x===undefined||x===null||ok(x);
+const isStr=(y:unknown)=>typeof y==='string';
+const itemFieldsOk=(x:Record<string,unknown>)=>optional(x.amount,y=>typeof y==='number'&&Number.isFinite(y))
+ &&['description','category','source','event_date','due_date','url','currency'].every(k=>optional(x[k],isStr))
+ &&optional(x.updated_at,validTime);
 export function isDashboardSnapshot(v:unknown):v is {items:any[];updates:Record<string,string|null>;sourceUpdates:Record<string,string|null>;syncHealth:Record<string,SyncHealth>}{
  if(!object(v)||!Array.isArray(v.items)||!timestampMap(v.updates)||!timestampMap(v.sourceUpdates)||!object(v.syncHealth))return false;
  const kinds=['transaction','settlement','news','benefit','task','event','journal'];
- if(!v.items.every(x=>object(x)&&typeof x.id==='string'&&typeof x.title==='string'&&typeof x.kind==='string'&&kinds.includes(x.kind)&&typeof x.status==='string'&&object(x.metadata)))return false;
- return monitoredSources.every(({key})=>{const h=(v.syncHealth as Record<string,unknown>)[key];return object(h)&&['current','delayed','failed','unknown'].includes(String(h.state))&&(h.last_source_at===null||validTime(h.last_source_at))&&(h.last_attempt_at===null||validTime(h.last_attempt_at))&&(h.last_status===null||typeof h.last_status==='string');});
+ if(!v.items.every(x=>object(x)&&typeof x.id==='string'&&typeof x.title==='string'&&typeof x.kind==='string'&&kinds.includes(x.kind)&&typeof x.status==='string'&&object(x.metadata)&&itemFieldsOk(x)))return false;
+ return monitoredSources.every(({key})=>{const h=(v.syncHealth as Record<string,unknown>)[key];return object(h)&&typeof h.state==='string'&&['current','delayed','failed','unknown'].includes(h.state)&&(h.last_source_at===null||validTime(h.last_source_at))&&(h.last_attempt_at===null||validTime(h.last_attempt_at))&&(h.last_status===null||typeof h.last_status==='string');});
 }
 export function registeredCoverageDay(sourceAt:string|null,dates:(string|null|undefined)[],now=new Date()){
  const today=seoulDay(now)!;
