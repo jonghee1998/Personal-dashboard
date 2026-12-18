@@ -221,3 +221,48 @@ test('다른 종류 항목과 문자 거래가 없을 때는 그대로 둔다',(
  const items=[ledger(1),{id:'N',kind:'news',title:'뉴스',metadata:{}}];
  assert.deepEqual(mergeCardSmsTransactions(items),items);
 });
+
+// ---- 짝짓기 후보·동점 규칙 ----
+// 원장 as_of 를 문자 승인 시각(19:51)보다 이르게 둬서, 짝이 안 지어진 문자가 cutoff 로 숨겨지지 않게 한다.
+const early=(n,extra={})=>ledger(n,{...extra,metadata:{source_system:'samsungcard',as_of:'2026-12-08T19:00:00+09:00',approved_at:'2026-12-08T19:51:00+09:00',...(extra.metadata??{})}});
+const memoSms=()=>{const s=smsRow(KAKAO);s.metadata={...s.metadata,memo:'정산예정'};return s;};
+const byId=(out,id)=>out.find(x=>x.id===id);
+
+test('앞 세 글자만 같은 다른 가맹점에는 문자 메모를 옮기지 않는다(원장 순서와 무관)',()=>{
+ for(const order of [[1,2],[2,1]]){
+  const l={1:early(1,{title:'합성가맹점B'}),2:early(2)};
+  const out=mergeCardSmsTransactions([memoSms(),...order.map(n=>l[n])]);
+  assert.deepEqual(out.map(x=>x.id).sort(),['L1','L2']);
+  assert.equal(byId(out,'L2').metadata.memo,'정산예정');
+  assert.equal(byId(out,'L1').metadata.memo,undefined);
+ }
+});
+
+test('같은 가맹점·같은 시각 원장 두 건이면 id 가 앞선 쪽과 짝짓는다(입력 순서 무관)',()=>{
+ for(const order of [[2,1],[1,2]]){
+  const l={1:early(1),2:early(2)};
+  const out=mergeCardSmsTransactions([memoSms(),...order.map(n=>l[n])]);
+  assert.deepEqual(out.map(x=>x.id).sort(),['L1','L2']);
+  assert.equal(byId(out,'L1').metadata.memo,'정산예정');
+  assert.equal(byId(out,'L2').metadata.memo,undefined);
+ }
+});
+
+test('samsungcard 가 아닌 거래와는 짝짓지 않는다',()=>{
+ const base={kind:'transaction',title:'합성가맹점A',amount:4500,event_date:'2026-12-08'};
+ const X1={...base,id:'X1',metadata:{source_system:'synthetic_other',as_of:'2026-12-08T19:00:00+09:00',approved_at:'2026-12-08T19:51:00+09:00'}};
+ const X2={...base,id:'X2',metadata:{approved_at:'2026-12-08T19:51:00+09:00'}};
+ for(const x of [X1,X2]){
+  const s=memoSms();
+  const out=mergeCardSmsTransactions([s,x]);
+  assert.deepEqual(out.map(o=>o.id).sort(),[s.id,x.id].sort());
+  assert.equal(byId(out,x.id).metadata.memo,undefined);
+ }
+ assert.equal(ledgerCutoff([X1]),null);
+});
+
+test('이름이 달라도 날짜·금액이 같은 samsungcard 원장이 하나뿐이면 짝짓는다',()=>{
+ const out=mergeCardSmsTransactions([memoSms(),early(1,{title:'합성가맹점B'})]);
+ assert.deepEqual(out.map(x=>x.id),['L1']);
+ assert.equal(out[0].metadata.memo,'정산예정');
+});
