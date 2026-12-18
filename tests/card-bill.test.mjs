@@ -86,6 +86,108 @@ test('정기결제 예상은 비슷한 이름·금액의 새 결제가 들어오
   assert.equal(other.total, 80000); // 금액이 10% 넘게 다르면 다른 결제
 });
 
+// 정기결제 대신하기: 여러 줄·여러 새 결제가 겹치면 금액이 가장 가까운 것끼리 1:1, 입력 순서와 상관없음.
+const recurringLine = (amount, title = '합성통신A') => line('2026-12', amount, '2026-11-10', amount, {recurring: true}, title);
+const telecomPay = (amount, id) => {
+  const tx = {...approval('2026-12-10', amount, {}, '합성통신A 요금'), id};
+  if (id === undefined) delete tx.id;
+  return tx;
+};
+const billFor = (lines, approvals) => estimateBill('2027-01', approvals, statementsByMonth(lines), '2027-01-08');
+const bothOrders = (items) => [items, [...items].reverse()];
+
+test('정기결제 대신하기: 명세서 줄 순서와 상관없이 금액이 가장 가까운 줄이 빠진다', () => {
+  const a = recurringLine(20000, '합성통신A'); // pii-allow 합성 금액
+  const b = recurringLine(22000, '합성통신B'); // pii-allow 합성 금액
+  const pay = telecomPay(21500, 'T1'); // pii-allow 합성 금액
+  for (const lines of bothOrders([a, b])) {
+    const bill = billFor(lines, [pay]);
+    assert.equal(bill.plannedTotal, 20000); // 22,000 줄(차이 500)이 빠짐
+    assert.equal(bill.total, 41500);
+    assert.deepEqual(bill.planned.map(item => item.title), ['합성통신A']);
+  }
+});
+
+test('정기결제 대신하기: 새 결제 둘(id 순 = 금액 순)이면 줄·결제 순서 4가지 모두 두 줄이 빠진다', () => {
+  const lines = [recurringLine(20000, '합성통신A'), recurringLine(22000, '합성통신B')]; // pii-allow 합성 금액
+  const pays = [telecomPay(19000, 'T1'), telecomPay(21000, 'T2')]; // pii-allow 합성 금액
+  for (const lineOrder of bothOrders(lines)) for (const payOrder of bothOrders(pays)) {
+    const bill = billFor(lineOrder, payOrder);
+    assert.equal(bill.plannedTotal, 0);
+    assert.equal(bill.total, 40000);
+  }
+});
+
+test('정기결제 대신하기: id 순과 금액 순이 반대면 id 가 앞선 결제를 먼저 쓰고 순서 4가지 결과가 같다', () => {
+  const lines = [recurringLine(20000, '합성통신A'), recurringLine(22000, '합성통신B')]; // pii-allow 합성 금액
+  const pays = [telecomPay(19000, 'T2'), telecomPay(21000, 'T1')]; // pii-allow 합성 금액
+  for (const lineOrder of bothOrders(lines)) for (const payOrder of bothOrders(pays)) {
+    const bill = billFor(lineOrder, payOrder);
+    // A 줄이 T1(21,000)과 짝, B 줄은 남은 19,000 과 차이 3,000 > 2,200 이라 남는다.
+    assert.equal(bill.plannedTotal, 22000);
+    assert.equal(bill.total, 62000);
+    assert.deepEqual(bill.planned.map(item => item.title), ['합성통신B']);
+  }
+});
+
+test('정기결제 대신하기: 새 결제 id 가 없으면 금액 키로 정하고 순서 4가지 모두 같다', () => {
+  const lines = [recurringLine(20000, '합성통신A'), recurringLine(22000, '합성통신B')]; // pii-allow 합성 금액
+  const pays = [telecomPay(19000), telecomPay(21000)]; // pii-allow 합성 금액
+  assert.ok(pays.every(tx => !('id' in tx)));
+  for (const lineOrder of bothOrders(lines)) for (const payOrder of bothOrders(pays)) {
+    const bill = billFor(lineOrder, payOrder);
+    assert.equal(bill.plannedTotal, 0);
+    assert.equal(bill.total, 40000);
+  }
+});
+
+test('정기결제 대신하기: 차이가 같으면 줄 title → 줄 금액 순으로 빠질 줄을 정한다', () => {
+  const pay = telecomPay(20000, 'T1'); // pii-allow 합성 금액
+  for (const lines of bothOrders([recurringLine(20000, '합성통신A'), recurringLine(20000, '합성통신B')])) { // pii-allow 합성 금액
+    const bill = billFor(lines, [pay]);
+    assert.deepEqual(bill.planned.map(item => [item.title, item.amount]), [['합성통신B', 20000]]);
+    assert.equal(bill.plannedTotal, 20000);
+  }
+  for (const lines of bothOrders([recurringLine(19000, '합성통신A'), recurringLine(21000, '합성통신A')])) { // pii-allow 합성 금액
+    const bill = billFor(lines, [pay]);
+    assert.deepEqual(bill.planned.map(item => [item.title, item.amount]), [['합성통신A', 21000]]);
+    assert.equal(bill.plannedTotal, 21000);
+  }
+});
+
+test('정기결제 대신하기: title·금액이 같은 줄 둘에 새 결제 하나면 정확히 한 줄만 빠진다', () => {
+  const lines = [recurringLine(20000, '합성통신A'), recurringLine(20000, '합성통신A')]; // pii-allow 합성 금액
+  for (const lineOrder of bothOrders(lines)) {
+    const bill = billFor(lineOrder, [telecomPay(20000, 'T1')]); // pii-allow 합성 금액
+    assert.equal(bill.plannedTotal, 20000);
+    assert.equal(bill.planned.filter(item => item.title === '합성통신A').length, 1);
+    assert.equal(bill.total, 40000);
+  }
+});
+
+test('정기결제 대신하기: 줄 이름이 squash 뒤 2글자 미만이면 짝짓지 않는다', () => {
+  for (const title of ['합', '합 ']) {
+    const pay = {...approval('2026-12-10', 20000, {}, '합'), id: 'T1'}; // pii-allow 합성 금액
+    const bill = billFor([recurringLine(20000, title)], [pay]); // pii-allow 합성 금액
+    assert.equal(bill.plannedTotal, 20000);
+    assert.equal(bill.total, 40000);
+  }
+});
+
+test('정기결제 대신하기: 금액 차이 정확히 10% 는 짝, 넘으면 짝 아님, 금액 없는 새 결제는 후보가 아니다', () => {
+  const lines = [recurringLine(20000)]; // pii-allow 합성 금액
+  assert.equal(billFor(lines, [telecomPay(22000, 'T1')]).plannedTotal, 0); // pii-allow 합성 금액
+  assert.equal(billFor(lines, [telecomPay(22001, 'T1')]).plannedTotal, 20000); // pii-allow 합성 금액
+  const unknown = billFor(lines, [telecomPay(null, 'T1')]);
+  assert.equal(unknown.plannedTotal, 20000);
+  assert.equal(unknown.missingCount, 1);
+  assert.equal(unknown.total, 20000);
+  // 0원 줄이어도 금액 없는 새 결제(null 을 0 으로 보면 차이 0)와 짝짓지 않는다.
+  const zero = billFor([recurringLine(0)], [telecomPay(null, 'T1')]);
+  assert.deepEqual(zero.planned.map(item => [item.title, item.amount]), [['합성통신A', 0]]);
+  assert.equal(zero.missingCount, 1);
+});
+
 test('명세서가 이미 청구한 승인은 다음 결제월 예상에서 다시 세지 않는다', () => {
   const rows = [...decemberStatement(), approval('2026-11-20', 50000), approval('2026-10-15', 30000, {installment_months: 3})];
   const january = cycleSummary(rows, '2026-12-11', '2026-12-11');
