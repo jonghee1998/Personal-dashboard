@@ -288,6 +288,79 @@ test('12-2) 여러 페이지에 걸친 마이크로초 시각 거래가 시각 d
   assert.deepEqual(trimmedResult.data.map(r=>r.id),byteSort(all).map(r=>r.id));
 });
 
+// 요청 조건 검사용: stage 별 kind·category 와 그 stage 를 읽게 하는 deps.
+const STAGE_KIND={transaction:'transaction',settlement:'settlement',news:'news',task:'task',event:'event',journal:'journal',subscriptions:'benefit',points:'benefit',applications:'benefit'};
+const STAGE_CATEGORY={subscriptions:'ai_subscription',points:'points',applications:null};
+const goodRow=(stage,n)=>row(STAGE_KIND[stage],n,STAGE_CATEGORY[stage]===undefined?{}:{category:STAGE_CATEGORY[stage]});
+const depsFor=(stage,data)=>stage==='transaction'?makeDeps({page:()=>ok(data)}):makeDeps({groups:{[stage]:ok(data)}});
+const noCategory=r=>{const c={...r};delete c.category;return c;};
+
+test('12-3) 9개 stage 모두 status archived·deleted 행이 섞이면 그 stage 실패',async()=>{
+  for(const stage of STAGES)for(const status of ['archived','deleted']){
+    const bad={...goodRow(stage,3),status};
+    const data=[goodRow(stage,1),goodRow(stage,2),bad];
+    const result=await readDashboardRows(depsFor(stage,data).deps);
+    assert.equal(result.ok,false,stage+' '+status);assert.equal(result.stage,stage,stage+' '+status);
+    assert.equal(result.error.message,'row outside request');
+  }
+  // 거래 두 번째 페이지, id 순서까지 어긋난 archived 행도 status 검사가 먼저라 같은 실패.
+  for(const status of ['archived','deleted']){
+    const result=await readDashboardRows(makeDeps({page:secondPage(()=>ok([row('transaction',501,{status}),...txRows(502,2)]))}).deps);
+    assert.equal(result.ok,false);assert.equal(result.stage,'transaction');
+    assert.equal(result.error.message,'row outside request');
+    const out=await readDashboardRows(makeDeps({page:secondPage(()=>ok([row('transaction',3,{status})]))}).deps);
+    assert.equal(out.ok,false);assert.equal(out.stage,'transaction');
+    assert.equal(out.error.message,'row outside request');
+  }
+});
+
+test('13) points·subscriptions·applications 묶음에 요청 분류와 다른 category 행이 섞이면 그 stage 실패',async()=>{
+  const cases=[
+    ['points',[['ai_subscription',{category:'ai_subscription'}],['null',{category:null}],['키 누락',null],['undefined',{category:undefined}]]],
+    ['subscriptions',[['points',{category:'points'}],['null',{category:null}],['키 누락',null],['undefined',{category:undefined}]]],
+    ['applications',[['points',{category:'points'}],['ai_subscription',{category:'ai_subscription'}],['키 누락',null],['undefined',{category:undefined}],['숫자 3',{category:3}]]]
+  ];
+  for(const [stage,bads] of cases)for(const [label,extra] of bads){
+    const base=row('benefit',3);
+    const bad=extra===null?noCategory(base):{...base,...extra};
+    const result=await readDashboardRows(depsFor(stage,[goodRow(stage,1),goodRow(stage,2),bad]).deps);
+    assert.equal(result.ok,false,stage+' '+label);assert.equal(result.stage,stage,stage+' '+label);
+    // 숫자 category 는 모양 검사(isDashboardRow)에서 먼저 걸린다. 그 밖에는 요청 조건 위반.
+    assert.equal(result.error.message,label==='숫자 3'?'invalid row':'row outside request');
+    assert.equal('points' in result,false);
+  }
+});
+
+test('15) 정상 행은 성공: 분류·상태 경계(완전 일치, 일반 묶음 category 미검사)',async()=>{
+  const subs=await readDashboardRows(depsFor('subscriptions',[row('benefit',1,{category:'ai_subscription'}),row('benefit',2,{category:'ai_subscription'})]).deps);
+  assert.equal(subs.ok,true);assert.equal(subs.subscriptions.length,2);
+  for(const extra of [{category:null},{category:'합성분류A'},{category:''}]){
+    const r=await readDashboardRows(depsFor('applications',[row('benefit',1,extra)]).deps);
+    assert.equal(r.ok,true,JSON.stringify(extra));assert.equal(r.applications.length,1);
+  }
+  for(const status of ['Archived','Deleted','done','pending','active']){
+    for(const stage of STAGES){
+      const r=await readDashboardRows(depsFor(stage,[{...goodRow(stage,1),status}]).deps);
+      assert.equal(r.ok,true,stage+' '+status);
+    }
+  }
+  const newsOther=await readDashboardRows(depsFor('news',[row('news',1,{category:'합성분류A'})]).deps);
+  assert.equal(newsOther.ok,true);
+  const newsMissing=await readDashboardRows(depsFor('news',[noCategory(row('news',1))]).deps);
+  assert.equal(newsMissing.ok,true);
+  const txMissing=await readDashboardRows(depsFor('transaction',[noCategory(row('transaction',1))]).deps);
+  assert.equal(txMissing.ok,true);
+});
+
+test('isDashboardRow 본문에는 status 규칙(archived)이 없다',()=>{
+  const src=readFileSync(new URL('../lib/dashboard-read.ts',import.meta.url),'utf8');
+  const start=src.indexOf('export function isDashboardRow');
+  const end=src.indexOf('\n}\n',start);
+  assert.ok(start>=0&&end>start);
+  assert.equal(src.slice(start,end).includes('archived'),false);
+  assert.equal(isDashboardRow(row('news',1,{status:'archived'})),true);
+});
+
 test('dashboard-read 는 next/·@/ 를 import 하지 않는다',()=>{
   const src=readFileSync(new URL('../lib/dashboard-read.ts',import.meta.url),'utf8');
   assert.doesNotMatch(src,/from '(next\/|@\/)/);
