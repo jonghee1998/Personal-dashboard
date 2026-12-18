@@ -581,3 +581,118 @@ test('deps 가 AbortError 를 던지면(readRun·readExisting·readCandidates) u
   assert.deepEqual(out,{kind:'v2failure',stage:'unexpected',err},name);assert.equal(commits(db),0,name);
  }
 });
+
+// ---------------- 불완전·모순된 commit 결과 → v2failure('write')(503 Ingest unavailable) ----------------
+// fakeDb 의 commit 을 그대로 부른 뒤(호출 기록 유지) 돌려준 data 를 fn 으로 바꾼다. fn(data,args) 가 값을 돌려주면 그 값으로 대체.
+const mapCommit=(db,fn)=>{const commit=db.deps.commit;db.deps.commit=async args=>{const r=await commit(args);const d=clone(r.data);const next=fn(d,args);return {data:next===undefined?d:next,error:r.error};};};
+// 멱등 응답(DB 함수 (c)/(e) 모양): run 은 보낸 p_run 에서 만들고 accepted_count 는 처음 실행 건수.
+const idemFrom=(args,accepted,runId=args.p_run.run_id)=>({ok:true,idempotent:true,items:[],upserted:0,run:{run_id:runId,dataset:args.p_run.dataset,source_system:args.p_run.source_system,status:args.p_run.status,accepted_count:accepted}});
+const expectWrite=async(body,db,label)=>{
+ const out=await run(body,db);
+ assert.equal(out.kind,'v2failure',label+' '+JSON.stringify(out.body??''));assert.equal(out.stage,'write',label);
+ assert.ok(out.err instanceof Error,label);assert.equal(commits(db),1,label);
+ return out;
+};
+const commitCases=[
+ ['(a) upserted 키 없음',d=>{delete d.upserted;}],
+ ["(b) upserted '1' 문자열",d=>{d.upserted='1';}],
+ ["(b) upserted '2' 문자열(개수는 같음)",d=>{d.upserted='2';}],
+ ['(c) upserted 가 items.length 와 다름',d=>{d.upserted=3;}],
+ ['(d) run 키 없음',d=>{delete d.run;}],
+ ['(e) run null',d=>{d.run=null;}],
+ ['(f) idempotent 키 없음',d=>{delete d.idempotent;}],
+ ["(g) idempotent 'false'",d=>{d.idempotent='false';}],
+ ['(h) items 원소에 id 없음',d=>{delete d.items[0].id;}],
+ ['(h) items 원소 id 숫자',d=>{d.items[0].id=1;}],
+ ['(h) items 원소 null',d=>{d.items[1]=null;}],
+ ['(i) idempotent true 인데 items 비어 있지 않음',d=>{d.idempotent=true;}],
+ ['(j) ok:true 에 items 없음',d=>{delete d.items;}],
+ ["(k) ok:false·code 'UNKNOWN'",()=>({ok:false,code:'UNKNOWN'})],
+ ['(l) data null',()=>null],
+ ['(m) ok 키 없음',d=>{delete d.ok;}],
+ ["(n) ok 'true' 문자열",d=>{d.ok='true';}],
+ ['(n) ok 1 숫자',d=>{d.ok=1;}],
+ ['(o) data 배열 []',()=>[]],
+ ['(o) data 문자열',()=>'ok'],
+ ...['dataset','source_system','status','accepted_count','run_id'].map(k=>['(p) run.'+k+' 없음',d=>{delete d.run[k];}]),
+ ['(p) run 배열',d=>{d.run=[d.run];}],
+ ['(q) run.run_id 가 한 글자 다른 UUID',d=>{d.run.run_id=d.run.run_id.slice(0,-1)+(d.run.run_id.endsWith('2')?'3':'2');}],
+ ['(q) run.dataset 다름',d=>{d.run.dataset='tasks';}],
+ ['(q) run.status 다름',d=>{d.run.status='failed';}],
+ ['(r) 비멱등인데 items []·upserted 0 으로 잘림',d=>{d.items=[];d.upserted=0;d.run.accepted_count=0;}],
+ ['(s) items 1개로 잘림(upserted 1)',d=>{d.items=d.items.slice(0,1);d.upserted=1;d.run.accepted_count=1;}],
+ ['(t) items external_id 가 보낸 행과 다름',d=>{d.items[0].external_id='txn-999999';}],
+ ['(t) items kind 가 보낸 행과 다름',d=>{d.items[0].kind='task';}],
+ ['(t) items 순서 뒤바뀜',d=>{d.items.reverse();}],
+ ['(u) 비멱등인데 run.accepted_count 가 items.length 와 다름',d=>{d.run.accepted_count=3;}],
+ ['(u) run.accepted_count 소수',d=>{d.run.accepted_count=1.5;}],
+ ['(v) 멱등인데 run.accepted_count 음수',(d,a)=>idemFrom(a,-1)],
+ ["(v) 멱등인데 run.accepted_count 문자열",(d,a)=>idemFrom(a,'2')],
+ ['(v) 멱등인데 upserted 1',(d,a)=>({...idemFrom(a,2),upserted:1})],
+];
+
+test('commit 결과 (a)~(v) 누락·모순 → v2failure write, commit 1회',async()=>{
+ for(const [label,fn] of commitCases){
+  const db=fakeDb();mapCommit(db,fn);
+  const out=await expectWrite(example('success'),db,label);
+  assert.equal(db.calls.commit[0].p_rows.length,2,label);
+  // ok===true 로 왔는데 계약을 어긴 경우는 incomplete commit result
+  if(label.startsWith('(a)')||label.startsWith('(r)'))assert.equal(out.err.message,'incomplete commit result',label);
+ }
+ // (l) data null·error null 을 직접 돌려주는 commit 도 write
+ let n=0;const db=fakeDb();db.deps.commit=async()=>{n++;return {data:null,error:null};};
+ const out=await run(example('success'),db);
+ assert.equal(out.kind,'v2failure');assert.equal(out.stage,'write');assert.equal(n,1);
+});
+
+test('commit 결과 정상 대조군: (w) 기본 성공 200, (x) 최초 readRun null 에서 멱등 응답 200, (y) failed 실행 200',async()=>{
+ // (w)
+ const w=fakeDb();const body=example('success');
+ const ok=await run(clone(body),w);
+ assert.equal(ok.status,200,JSON.stringify(ok));assert.equal(ok.body.upserted,2);assert.equal(ok.body.idempotent,false);assert.equal(commits(w),1);
+ assert.deepEqual(ok.body.items.map(x=>x.external_id),['txn-000001','txn-000002']);
+ // (x) 최초 readRun 은 null(조기 반환 없음) → commit 이 멱등 응답. accepted_count 는 보낸 항목 수와 달라도 됨.
+ for(const accepted of [2,5,0]){
+  const x=fakeDb();let reads=0;x.deps.readRun=async()=>{reads++;return {data:null,error:null};};
+  mapCommit(x,(d,a)=>idemFrom(a,accepted));
+  const out=await run(clone(body),x);
+  assert.equal(out.status,200,JSON.stringify(out));assert.equal(commits(x),1);assert.equal(reads,1);
+  assert.equal(out.body.idempotent,true);assert.equal(out.body.upserted,0);assert.deepEqual(out.body.items,[]);
+  assert.deepEqual(out.body.run,{run_id:body.run.run_id,dataset:'transactions',source_system:'samsungcard',status:'success',accepted_count:accepted});
+  assert.deepEqual(Object.keys(out.body).sort(),['idempotent','items','run','upserted','version']);
+ }
+ // (y) failed 실행(p_rows 0개): items []·upserted 0·accepted_count 0 은 정상
+ const y=fakeDb();
+ const failed=await run(example('failed'),y);
+ assert.equal(failed.status,200,JSON.stringify(failed));assert.equal(commits(y),1);assert.deepEqual(y.calls.commit[0].p_rows,[]);
+ assert.equal(failed.body.idempotent,false);assert.equal(failed.body.upserted,0);assert.deepEqual(failed.body.items,[]);
+ assert.equal(failed.body.run.accepted_count,0);assert.equal(failed.body.run.status,'failed');
+});
+
+test('commit 결과 run_id 는 UUID 대소문자 무시: 대문자 요청 + 소문자 응답(최초·멱등) 200, 한 글자 다른 UUID 는 write',async()=>{
+ const lower='abcdef00-0000-4000-8000-0000000000cd';const upper=lower.toUpperCase();
+ const body=v2(example('success').items,{run_id:upper});
+ assert.equal(parseIngestV2(clone(body),NOW).ok,true);
+ // 최초(비멱등) 커밋: DB 가 uuid 로 바꿔 소문자로 돌려줌 → 200, 본문 run_id 는 DB 값 그대로
+ let db=fakeDb();mapCommit(db,d=>{d.run.run_id=lower;});
+ let out=await run(clone(body),db);
+ assert.equal(out.status,200,JSON.stringify(out));assert.equal(commits(db),1);assert.equal(db.calls.commit[0].p_run.run_id,upper);
+ assert.equal(out.body.idempotent,false);assert.equal(out.body.upserted,2);assert.equal(out.body.run.run_id,lower);
+ // 멱등 응답(최초 readRun null)
+ db=fakeDb();mapCommit(db,(d,a)=>idemFrom(a,2,lower));
+ out=await run(clone(body),db);
+ assert.equal(out.status,200,JSON.stringify(out));assert.equal(commits(db),1);assert.equal(out.body.idempotent,true);assert.equal(out.body.run.run_id,lower);
+ // 한 글자 다른 UUID(다른 실행 결과)는 비멱등·멱등 모두 write
+ const other='abcdef00-0000-4000-8000-0000000000ce';
+ db=fakeDb();mapCommit(db,d=>{d.run.run_id=other;});
+ await expectWrite(clone(body),db,'비멱등 다른 UUID');
+ db=fakeDb();mapCommit(db,(d,a)=>idemFrom(a,2,other));
+ await expectWrite(clone(body),db,'멱등 다른 UUID');
+});
+
+test('commit 이 AbortError 를 던지면 unexpected',async()=>{
+ const err=new Error('합성 시간 초과');err.name='AbortError';
+ const db=fakeDb();let n=0;db.deps.commit=async()=>{n++;throw err;};
+ const out=await run(example('success'),db);
+ assert.deepEqual(out,{kind:'v2failure',stage:'unexpected',err});assert.equal(n,1);
+});

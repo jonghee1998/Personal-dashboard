@@ -145,7 +145,7 @@ function fakeDeps(){
   async commit(a){commits++;
    const r={run_id:a.p_run.run_id,dataset:a.p_run.dataset,source_system:a.p_run.source_system,status:a.p_run.status,error_code:a.p_run.error_code,expected_count:a.p_run.item_count,payload_digest:a.p_run.payload_digest,commit_source:'ingest_v2',accepted_count:a.p_rows.length};
    runs.set(k(a.p_run),r);a.p_rows.forEach(x=>rows.set(x.external_id,x));
-   return {data:{ok:true,idempotent:false,items:a.p_rows.map((x,i)=>({id:String(i),kind:x.kind,external_id:x.external_id})),upserted:a.p_rows.length,run:{run_id:r.run_id}},error:null};
+   return {data:{ok:true,idempotent:false,items:a.p_rows.map((x,i)=>({id:String(i),kind:x.kind,external_id:x.external_id})),upserted:a.p_rows.length,run:{run_id:r.run_id,dataset:r.dataset,source_system:r.source_system,status:r.status,accepted_count:r.accepted_count}},error:null};
   }}};
 }
 test('같은 문자 두 번 → 첫 번째만 저장, 두 번째 200 idempotent',async()=>{
