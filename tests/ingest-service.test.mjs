@@ -117,6 +117,22 @@ test('readAllPages: 한 페이지 200개여도 next_after 가 있으면 계속',
  assert.equal(calls,2);assert.equal(r.error,null);assert.equal(r.data.length,400);
 });
 
+test('readAllPages [잘림]: 짧은 페이지(200행)·커서=마지막 id 면 행 개수로 끝내지 않고 다음 페이지까지 읽음',async()=>{
+ const p1=idPage('a-',200),p2=idPage('b-',INGEST_PAGE_SIZE),p3=idPage('c-',1);const afters=[];
+ const pages={null:{rows:p1,next:lastId(p1)},[lastId(p1)]:{rows:p2,next:lastId(p2)},[lastId(p2)]:{rows:p3,next:null}};
+ const r=await readAllPages(async after=>{afters.push(after);const p=pages[String(after)];return {data:{rows:p.rows,next_after:p.next},error:null};});
+ assert.equal(r.error,null);assert.deepEqual(afters,[null,'a-0199','b-0499']);
+ assert.deepEqual(r.data,[...p1,...p2,...p3]);
+});
+
+test('readAllPages [잘림]: 500·500·200 이어읽기는 1200행을 페이지 순서대로 모으고 after 는 앞 페이지 마지막 id',async()=>{
+ const p1=idPage('k-',INGEST_PAGE_SIZE,0),p2=idPage('k-',INGEST_PAGE_SIZE,500),p3=idPage('k-',200,1000);const afters=[];
+ const pages={null:{rows:p1,next:lastId(p1)},[lastId(p1)]:{rows:p2,next:lastId(p2)},[lastId(p2)]:{rows:p3,next:null}};
+ const r=await readAllPages(async after=>{afters.push(after);const p=pages[String(after)];return {data:{rows:p.rows,next_after:p.next},error:null};});
+ assert.equal(r.error,null);assert.deepEqual(afters,[null,'k-0499','k-0999']);
+ assert.equal(r.data.length,1200);assert.deepEqual(r.data.map(x=>x.id),idPage('k-',1200).map(x=>x.id));
+});
+
 test('readAllPages: 같은 next_after 반복 → repeated page cursor, 중간 페이지 오류 → error',async()=>{
  let calls=0;
  // 모든 페이지가 rows [{id:'same'}]·next_after 'same': 둘째 페이지에서 반복 커서(id 순서 검사보다 먼저)
