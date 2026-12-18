@@ -83,11 +83,13 @@ export function isValidExistingRow(r:unknown):boolean{
 export function isValidCandidateRow(r:unknown):boolean{
  return isObj(r)&&strFields(r,rowCore)&&isObj(r.metadata)&&r.kind==='transaction'&&r.status!=='archived';
 }
+// run_id 비교: DB 는 uuid 로 바꿔 소문자로 돌려주므로 UUID 대소문자만 무시한다(다른 UUID 는 다름).
+const sameRunId=(got:unknown,sent:string)=>isStr(got)&&got.toLowerCase()===sent.toLowerCase();
 // 실행 기록(dashboard_sync_runs select('*')): 요청 키와 같은 run 이고 판정·응답에 쓰는 열이 모두 정해진 타입. run_id 만 UUID 대소문자 무시.
 export function isValidRunRecord(r:unknown,runKey:{run_id:string;dataset:string;source_system:string}):r is RunRow{
  if(!isObj(r))return false;
  const nullable=(k:string,ok:(v:unknown)=>boolean)=>has(r,k)&&(r[k]===null||ok(r[k]));
- return isStr(r.run_id)&&r.run_id.toLowerCase()===runKey.run_id.toLowerCase()
+ return sameRunId(r.run_id,runKey.run_id)
   &&r.dataset===runKey.dataset&&r.source_system===runKey.source_system
   &&isStr(r.status)&&isCount(r.accepted_count)
   &&nullable('commit_source',isStr)&&nullable('expected_count',isCount)&&nullable('payload_digest',isStr)&&nullable('error_code',isStr);
@@ -210,11 +212,25 @@ export async function handleIngestV2(body:unknown,userId:string,now:number,deps:
  const p_run={run_id:run.run_id,dataset:run.dataset,source_system:run.source_system,status:run.status,error_code:run.error_code,item_count:manifest.item_count,payload_digest:payloadDigest,source_as_of:run.source_as_of,collected_at:run.collected_at};
  const {data,error}=await deps.commit({p_user:userId,p_rows:rows,p_expected:expected,p_source_ids:sourceIds,p_known:known,p_run});
  if(error)return v2failure('write',error);
- const result=data as {ok?:unknown;code?:unknown;upserted?:unknown;items?:unknown;run?:unknown;idempotent?:unknown}|null;
- if(result&&result.ok===false&&result.code==='RUN_ID_CONFLICT')return runConflict();
- if(result&&result.ok===false&&result.code==='CONCURRENT_CHANGE')return v2response(409,{error:'Concurrent change; retry',code:'CONCURRENT_CHANGE'});
- if(result&&result.ok===true&&Array.isArray(result.items)){
-  return v2response(200,{version:2,upserted:typeof result.upserted==='number'?result.upserted:result.items.length,items:result.items,run:result.run??null,idempotent:result.idempotent===true});
- }
- return v2failure('write',new Error('unexpected commit result'));
+ if(!isObj(data))return v2failure('write',new Error('unexpected commit result'));
+ if(data.ok===false&&data.code==='RUN_ID_CONFLICT')return runConflict();
+ if(data.ok===false&&data.code==='CONCURRENT_CHANGE')return v2response(409,{error:'Concurrent change; retry',code:'CONCURRENT_CHANGE'});
+ if(data.ok!==true)return v2failure('write',new Error('unexpected commit result'));
+ if(!isValidCommitResult(data,rows,p_run))return v2failure('write',new Error('incomplete commit result'));
+ return v2response(200,{version:2,upserted:data.upserted,items:data.items,run:data.run,idempotent:data.idempotent});
+}
+
+// commit 성공 결과(ok:true) 검사('모름'은 실패). DB 함수 dashboard_ingest_commit 계약(ingest_support.sql (c)/(e)/(h)):
+// 비멱등은 p_rows 순서대로 items·upserted=accepted_count=items 개수, 멱등은 items []·upserted 0(accepted_count 는 처음 실행 건수).
+// run 은 방금 보낸 p_run 과 같은 실행이어야 한다(run_id 만 UUID 대소문자 무시: DB 가 uuid 로 바꿔 소문자로 돌려줌).
+export function isValidCommitResult(r:Record<string,unknown>,sentRows:Row[],sentRun:{run_id:string;dataset:string;source_system:string;status:string}):boolean{
+ const {idempotent,items,upserted,run}=r;
+ if(typeof idempotent!=='boolean'||!Array.isArray(items)||!isCount(upserted)||upserted!==items.length)return false;
+ if(!items.every(x=>isObj(x)&&strFields(x,['id','kind','external_id'])))return false;
+ if(!isObj(run)||!sameRunId(run.run_id,sentRun.run_id)||run.dataset!==sentRun.dataset||run.source_system!==sentRun.source_system
+  ||!isStr(run.status)||run.status!==sentRun.status||!isCount(run.accepted_count))return false;
+ if(idempotent)return items.length===0;
+ const got=items as {kind:string;external_id:string}[];
+ return got.length===sentRows.length&&run.accepted_count===got.length
+  &&got.every((x,i)=>x.kind===sentRows[i].kind&&x.external_id===sentRows[i].external_id);
 }
