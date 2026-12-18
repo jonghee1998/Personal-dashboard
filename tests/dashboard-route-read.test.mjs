@@ -16,3 +16,9 @@ test('route 에 조회 쿼리 조건이 그대로 남아 있다',()=>{
 test("응답 문구 'Read failed' 는 lib 한 곳에만 있다",()=>{
  assert.ok(!route.includes('Read failed'));
 });
+
+test("미인증도 buildDashboardResponse 로 넘기고 route 가 직접 401 을 만들지 않는다",()=>{
+ assert.ok(route.includes("buildDashboardResponse(user??null,"));
+ assert.ok(!route.includes("Unauthorized"));
+ assert.ok(!route.includes("status:401"));
+});
