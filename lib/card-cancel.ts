@@ -34,6 +34,23 @@ export function sameMerchant(a:unknown,b:unknown){
  return x===y||(Math.min(x.length,y.length)>=2&&(x.includes(y)||y.includes(x)));
 }
 
+/** 행 전체 내용 키: 객체 키를 사전순으로 정렬해 재귀적으로 JSON 문자열로(undefined 는 생략). 동점을 끝까지 정할 때 쓴다. */
+export function rowKey(x:unknown):string{
+ const norm=(v:unknown):unknown=>{
+  if(Array.isArray(v))return v.map(e=>e===undefined?null:norm(e));
+  if(v&&typeof v==='object'){
+   const out:Record<string,unknown>={};
+   for(const k of Object.keys(v as Record<string,unknown>).sort()){
+    const e=(v as Record<string,unknown>)[k];
+    if(e!==undefined)out[k]=norm(e);
+   }
+   return out;
+  }
+  return v;
+ };
+ return JSON.stringify(norm(x))??'';
+}
+
 const stamp=(x:Tx)=>{
  const d=day(x);
  if(!d)return NaN;
