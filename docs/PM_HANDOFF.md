@@ -3,6 +3,7 @@
 _마지막 갱신: 2026-12-18 (카드 문자 수신·카드 명세서 반영)_
 
 ## 현재 상태
+- 2026-12-18 문자 겹침 방지 보완: samsungcard 원장 승인 거래만 짝 후보, 앞 세 글자 비교를 없애고 sameMerchant 로 가맹점 비교, 동점이면 id 순(lib/card-sms-merge.ts, tests/card-sms.test.mjs).
 - 2026-12-18 취소 묶기 보완: 앞 세 글자만 같은 다른 가맹점은 묶지 않음, 받은 metadata.cancel_link 는 지우고 이번 조회 값만 씀, 모양이 틀린 연결 값은 무시(lib/card-cancel.ts, tests/card-cancel.test.mjs).
 - 2026-12-12 리뷰 지적 손질(테스트만): `tests/ingest-v2-cutover-doc.test.mjs`가 (5) 되돌리기 제목을 끝까지 맞추고(`되돌리기 삭제됨` 등은 실패), card_sms 혼합 본문 422 줄에 숫자 `version` 2를 확인. 가짜 Supabase 실행 조회(`scripts/screens/api-auth.mjs`)는 user_id·dataset·source_system·run_id를 `eq.`로만 받음(앱과 같음). 테스트 `tests/api-ingest-screen.test.mjs`.
 - 2026-12-12 보안 알림 대응: GitHub 보안 알림(Dependabot alerts)을 켜자 postcss 4건(높음 2, Next가 묶어 쓰는 8.4.31)과 zod 1건(높음, 큰 배열 검사 때 메모리 고갈)이 뜸. postcss는 `package.json` `overrides`로 8.5.35, zod는 3.25.76 → 4.6.7(큰 버전). 코드 변경은 `lib/ingest-v2.ts` 두 곳(zod 4 문법: `z.record(z.string(), …)`, `code:'custom'`). 테스트 `tests/dependency-floor.test.mjs`(잠금 파일의 postcss 8.5.23·zod 4.6.6 이상).
