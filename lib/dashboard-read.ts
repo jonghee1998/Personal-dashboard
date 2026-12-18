@@ -47,7 +47,20 @@ function checkRows(result:unknown,kind:string):{rows:Row[]}|{error:unknown}{
  return {rows:data as Row[]};
 }
 
-const byUpdatedDescThenId=(a:Row,b:Row)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)||(a.id<b.id?-1:a.id>b.id?1:0);
+// updated_at 을 시각 그대로(마이크로초까지) 비교한다.
+// - Date.parse 만 쓰면 밀리초 미만(timestamptz 마이크로초)이 사라져 동점이 된다.
+// - route 35행 localeCompare 는 PostgreSQL 이 소수 0 을 생략한 값('…:00+00:00')과 '…:00.000001+00:00' 의 순서를 뒤집는다.
+// 그래서 소수 부분을 떼어 초 단위까지는 Date.parse(오프셋 반영), 소수 부분은 9자리 정수로 비교한다.
+const FRACTION=/([T ]\d{2}:\d{2}:\d{2})\.(\d+)/;
+function instantKey(v:string):[number,number]{
+ const m=FRACTION.exec(v);
+ const seconds=m?Date.parse(v.replace(FRACTION,'$1')):NaN;
+ if(!m||!Number.isFinite(seconds))return [Date.parse(v),0]; // isDashboardRow 가 Date.parse(v) 유한을 보장
+ return [seconds,Number((m[2]+'000000000').slice(0,9))];
+}
+const compareTimeDesc=(a:string,b:string)=>{const [as,af]=instantKey(a);const [bs,bf]=instantKey(b);return (bs-as)||(bf-af);};
+// 같은 시각이면 id 오름차순(uuid 는 소문자 hex 고정 폭이라 문자열 '<' 가 route 의 localeCompare 와 같은 순서).
+const byUpdatedDescThenId=(a:Row,b:Row)=>compareTimeDesc(a.updated_at,b.updated_at)||(a.id<b.id?-1:a.id>b.id?1:0);
 
 // 거래 전체를 id 오름차순 키셋 페이지로 읽는다(DB: order id asc, gt('id',after), limit 500).
 // 모든 행의 id 는 직전 id(페이지 사이에서는 after 커서)보다 문자열 '<' 로 엄격히 커야 한다.

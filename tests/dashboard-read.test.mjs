@@ -232,6 +232,62 @@ test('12) 거래는 updated_at desc, 같으면 id asc 로 정렬하고 updated_a
   assert.equal(withNull.ok,false);assert.equal(withNull.stage,'transaction');
 });
 
+// 기준 정렬: 같은 모양(마이크로초 6자리·+00:00 고정) 문자열은 바이트 순서 = 시각 순서다.
+const byteSort=rows=>[...rows].sort((a,b)=>(b.updated_at<a.updated_at?-1:b.updated_at>a.updated_at?1:0)||(a.id<b.id?-1:a.id>b.id?1:0));
+
+test('12-1) 같은 밀리초 안의 마이크로초 차이도 updated_at desc 로 가르고, 입력 순서와 무관하다',async()=>{
+  // PostgREST timestamptz 모양. Date.parse 로는 각 쌍이 동점이 된다.
+  // PostgreSQL 은 소수 끝 0 을 생략하므로('…:00+00:00', '….5+00:00') 자릿수가 다른 쌍도 넣는다
+  // (이 쌍들은 route 35행 localeCompare 로도 순서가 뒤집힌다).
+  const pairs=[
+    ['2026-01-01T09:00:00.123001+00:00','2026-01-01T09:00:00.123999+00:00'],
+    ['2026-01-01T09:00:00.000001+00:00','2026-01-01T09:00:00.000002+00:00'],
+    ['2026-01-01T09:00:00.999998+00:00','2026-01-01T09:00:00.999999+00:00'],
+    ['2026-01-01T09:00:00.5+00:00','2026-01-01T09:00:00.500001+00:00'],
+    ['2026-01-01T09:00:00+00:00','2026-01-01T09:00:00.000001+00:00'],
+    ['2026-01-01T09:00:00.12+00:00','2026-01-01T09:00:00.120001+00:00'],
+    ['2026-01-01T09:00:00.000001Z','2026-01-01T09:00:00.000002+00:00'],
+    ['2026-01-01T18:00:00.000001+09:00','2026-01-01T09:00:00.000002+00:00'],
+    ['2026-01-01 09:00:00.000001+00','2026-01-01 09:00:00.000002+00']
+  ];
+  for(const [older,newer] of pairs){
+    assert.equal(Date.parse(older),Date.parse(newer),'Date.parse 로는 동점인 쌍이어야 회귀 테스트가 된다');
+    // 더 오래된 행에 더 작은 id 를 줘서, 동점 처리(id asc)라면 오래된 행이 먼저 나오게 만든다.
+    const oldRow=row('transaction',1,{updated_at:older});const newRow=row('transaction',2,{updated_at:newer});
+    for(const input of [[oldRow,newRow],[newRow,oldRow]]){
+      const sorted=input[0].id<input[1].id?input:[input[1],input[0]]; // 페이지는 id asc 로 온다
+      const result=await readAllTransactions(()=>Promise.resolve(ok(sorted)));
+      assert.deepEqual(result.data.map(r=>r.updated_at),[newer,older],`${older} < ${newer}`);
+      const viaRows=await readDashboardRows(makeDeps({page:()=>ok(sorted)}).deps);
+      assert.deepEqual(viaRows.transactions.map(r=>r.updated_at),[newer,older]);
+    }
+  }
+  // 같은 시각(모양만 다름: 소수 0 생략·Z·다른 오프셋)이면 동점이라 id asc. A→B, B→A 입력 모두.
+  const sameInstant=[
+    ['2026-01-01T09:00:00.123456+00:00','2026-01-01T09:00:00.123456+00:00'],
+    ['2026-01-01T09:00:00+00:00','2026-01-01T09:00:00.000000+00:00'],
+    ['2026-01-01T09:00:00.5+00:00','2026-01-01T09:00:00.500000Z'],
+    ['2026-01-01T18:00:00.000007+09:00','2026-01-01T09:00:00.000007+00:00']
+  ];
+  for(const [x,y] of sameInstant)for(const [first,second] of [[x,y],[y,x]]){
+    const tie=await readAllTransactions(()=>Promise.resolve(ok([row('transaction',3,{updated_at:first}),row('transaction',4,{updated_at:second})])));
+    assert.deepEqual(tie.data.map(r=>r.id),[uid(3),uid(4)],`${first} = ${second}`);
+  }
+});
+
+test('12-2) 여러 페이지에 걸친 마이크로초 시각 거래가 시각 desc·id asc 로 정렬된다',async()=>{
+  // 1001행(3페이지). 같은 초·같은 밀리초 안에서 마이크로초만 다른 값과 완전 동점을 섞는다.
+  const micro=n=>String((n*7919)%1000).padStart(3,'0')+String((n*31)%1000).padStart(3,'0');
+  const all=range(1,1001).map(n=>row('transaction',n,{updated_at:`2026-01-0${1+(n%3)}T09:00:0${n%2}.${n%5===0?'123456':micro(n)}+00:00`}));
+  const result=await readAllTransactions(after=>Promise.resolve(ok(all.filter(r=>after===null||r.id>after).slice(0,DASHBOARD_PAGE_SIZE))));
+  assert.equal(result.data.length,1001);
+  assert.deepEqual(result.data.map(r=>r.id),byteSort(all).map(r=>r.id));
+  // 같은 시각을 소수 0 생략 모양으로 바꿔도(PostgreSQL 출력) 순서는 같다.
+  const trimmed=all.map(r=>({...r,updated_at:r.updated_at.replace(/\.?0+\+00:00$/,'+00:00')}));
+  const trimmedResult=await readAllTransactions(after=>Promise.resolve(ok(trimmed.filter(r=>after===null||r.id>after).slice(0,DASHBOARD_PAGE_SIZE))));
+  assert.deepEqual(trimmedResult.data.map(r=>r.id),byteSort(all).map(r=>r.id));
+});
+
 test('dashboard-read 는 next/·@/ 를 import 하지 않는다',()=>{
   const src=readFileSync(new URL('../lib/dashboard-read.ts',import.meta.url),'utf8');
   assert.doesNotMatch(src,/from '(next\/|@\/)/);
