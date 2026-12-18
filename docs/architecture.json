@@ -771,7 +771,7 @@
             ],
             [
               "lib/ingest-service.ts",
-              "받은 데이터 검증 뒤 저장"
+              "받은 데이터 검증 뒤 저장(불완전한 DB 조회 응답은 503)"
             ],
             [
               "lib/card-bill.ts",

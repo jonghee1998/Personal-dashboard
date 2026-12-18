@@ -25,19 +25,21 @@ export type IngestV2Stage='status_lookup'|'duplicate_lookup'|'run_lookup'|'write
 export type IngestOutcome={kind:'response';status:number;body:object;version:2}|{kind:'v2failure';stage:IngestV2Stage;err:unknown};
 export type {IngestItem};
 
-// 키셋 페이지 조회를 끝까지 읽는다. 끝은 next_after 가 null 인 것으로만 판단한다(행 개수로 판단하지 않음, 결정 E).
+// 키셋 페이지 조회를 끝까지 읽는다. 끝은 next_after 키가 있고 값이 null 인 것으로만 판단한다(행 개수로 판단하지 않음, 결정 E).
+// '모름'은 실패: next_after 키 없음·undefined·빈 문자열·문자열 아닌 값은 invalid page cursor, rows 원소가 일반 객체가 아니면 invalid page.
 type Page={data:{rows:Row[];next_after:string|null}|null;error:unknown};
 export async function readAllPages(fetchPage:(after:string|null)=>Promise<Page>):Promise<DbResult<Row[]|null>>{
  const rows:Row[]=[];const seen=new Set<string>();let after:string|null=null;
  while(true){
   const {data,error}=await fetchPage(after);
   if(error)return {data:null,error};
-  if(!data||!Array.isArray(data.rows))return {data:null,error:new Error('invalid page')};
-  rows.push(...data.rows);
-  const next=data.next_after??null;
-  if(next===null)return {data:rows,error:null};
-  if(typeof next!=='string'||seen.has(next))return {data:null,error:new Error('repeated page cursor')};
-  seen.add(next);after=next;
+  if(!isObj(data)||!Array.isArray(data.rows)||!data.rows.every(isObj))return {data:null,error:new Error('invalid page')};
+  if(!has(data,'next_after'))return {data:null,error:new Error('invalid page cursor')};
+  const next:unknown=data.next_after;
+  if(next===null){rows.push(...data.rows);return {data:rows,error:null};}
+  if(typeof next!=='string'||next==='')return {data:null,error:new Error('invalid page cursor')};
+  if(seen.has(next))return {data:null,error:new Error('repeated page cursor')};
+  rows.push(...data.rows);seen.add(next);after=next;
  }
 }
 
@@ -66,6 +68,30 @@ export async function handleIngest(body:unknown,userId:string,now:number,deps:In
 
 const isObj=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v);
 const keptMetaKeys=['dashboard_deleted','subscription_status'] as const;
+
+// DB 조회 응답 모양 검사('모름'은 실패). SQL 은 to_jsonb(행 전체)·select('*') 로 돌려주므로 null 가능 열도 키는 있다.
+const isStr=(v:unknown):v is string=>typeof v==='string';
+const isCount=(v:unknown)=>typeof v==='number'&&Number.isInteger(v)&&v>=0;
+const strFields=(r:Record<string,unknown>,ks:readonly string[])=>ks.every(k=>isStr(r[k]));
+const rowCore=['id','kind','external_id','updated_at','status','currency'] as const;
+// 기존 행(dashboard_ingest_existing): 필수 열 문자열·metadata 일반 객체, 선택 열은 키가 있고 null 또는 정해진 타입(amount 는 유한한 숫자).
+export function isValidExistingRow(r:unknown):boolean{
+ if(!isObj(r)||!strFields(r,rowCore)||!isObj(r.metadata))return false;
+ return optionalFields.every(f=>has(r,f)&&(r[f]===null||(f==='amount'?typeof r[f]==='number'&&Number.isFinite(r[f]):isStr(r[f]))));
+}
+// 중복 후보 행(dashboard_ingest_candidates): 필수 열 + SQL 계약(kind transaction·status archived 아님).
+export function isValidCandidateRow(r:unknown):boolean{
+ return isObj(r)&&strFields(r,rowCore)&&isObj(r.metadata)&&r.kind==='transaction'&&r.status!=='archived';
+}
+// 실행 기록(dashboard_sync_runs select('*')): 요청 키와 같은 run 이고 판정·응답에 쓰는 열이 모두 정해진 타입. run_id 만 UUID 대소문자 무시.
+export function isValidRunRecord(r:unknown,runKey:{run_id:string;dataset:string;source_system:string}):r is RunRow{
+ if(!isObj(r))return false;
+ const nullable=(k:string,ok:(v:unknown)=>boolean)=>has(r,k)&&(r[k]===null||ok(r[k]));
+ return isStr(r.run_id)&&r.run_id.toLowerCase()===runKey.run_id.toLowerCase()
+  &&r.dataset===runKey.dataset&&r.source_system===runKey.source_system
+  &&isStr(r.status)&&isCount(r.accepted_count)
+  &&nullable('commit_source',isStr)&&nullable('expected_count',isCount)&&nullable('payload_digest',isStr)&&nullable('error_code',isStr);
+}
 
 // v2 행 만들기(⑧ (바)). 행 JSON 은 rawItems 에 있는 키에서 시작한다(없는 키는 넣지 않아 DB 가 기존 값을 유지).
 // - status 키가 있으면 v1 과 같은 정규화·완료/보관 유지 규칙. 명시적 archived·deleted 이고 기존 행이 있으면 기존 업무 필드를 복사하고
@@ -130,20 +156,24 @@ export async function handleIngestV2(body:unknown,userId:string,now:number,deps:
  const runKey={run_id:run.run_id,dataset:run.dataset,source_system:run.source_system};
 
  // (라) 재전송·충돌 판정을 항목 상태 검사보다 먼저 한다. 기록이 없을 때만 항목 검사.
- const found=await deps.readRun(userId,runKey);
- if(found.error)return v2failure('run_lookup',found.error);
- if(found.data)return judgeRunRecord(found.data,parsed);
- // (사) 항목 충돌로 409 를 돌려주기 직전에 실행 기록을 다시 본다(그사이 같은 실행이 커밋됐으면 그 판정이 우선).
- const conflictOr=async(conflict:IngestOutcome):Promise<IngestOutcome>=>{
-  const again=await deps.readRun(userId,runKey);
-  if(again.error)return v2failure('run_lookup',again.error);
-  return again.data?judgeRunRecord(again.data,parsed):conflict;
+ // 실행 기록 조회 결과: null 이면 기록 없음(otherwise 를 돌려줌). 그 밖은 기록 검사를 통과해야 판정한다(undefined 는 null 과 다름).
+ const judgeFound=(found:DbResult<RunRow|null>,otherwise:IngestOutcome|null):IngestOutcome|null=>{
+  if(found.error)return v2failure('run_lookup',found.error);
+  if(found.data===null)return otherwise;
+  if(!isValidRunRecord(found.data,runKey))return v2failure('run_lookup',new Error('invalid run record'));
+  return judgeRunRecord(found.data,parsed);
  };
+ const first=judgeFound(await deps.readRun(userId,runKey),null);
+ if(first)return first;
+ // (사) 항목 충돌로 409 를 돌려주기 직전에 실행 기록을 다시 본다(그사이 같은 실행이 커밋됐으면 그 판정이 우선).
+ const conflictOr=async(conflict:IngestOutcome):Promise<IngestOutcome>=>judgeFound(await deps.readRun(userId,runKey),conflict) as IngestOutcome;
 
  let rows:Row[]=[],expected:CommitArgs['p_expected']=[],sourceIds:string[]=[],known:{id:string;updated_at:string}[]=[];
  if(run.status==='success'){
   const existing=await deps.readExisting(userId,[...new Set(items.map(x=>x.external_id))]);
   if(existing.error||!existing.data)return v2failure('status_lookup',existing.error);
+  // 키가 빠진 기존 행이면 메모·삭제 상태 유지, 오래된 재전송 판정, effectiveRecord 규칙 검사가 조용히 무력화되므로 실패로 둔다.
+  if(!Array.isArray(existing.data)||!existing.data.every(isValidExistingRow))return v2failure('status_lookup',new Error('invalid existing row'));
   const current=new Map<string,Row>(existing.data.map(x=>[key(x as {kind:string;external_id:string}),x]));
   // 생략한 선택 필드는 기존 값이 남으므로 저장될 값으로 업무 규칙을 다시 검사한다(v1 과 같음).
   const effectiveViolations=items.flatMap((x,index)=>{
@@ -167,6 +197,8 @@ export async function handleIngestV2(body:unknown,userId:string,now:number,deps:
   if(strong.length){
    const candidates=await deps.readCandidates(userId,sourceIds);
    if(candidates.error||!candidates.data)return v2failure('duplicate_lookup',candidates.error);
+   // SQL 계약과 다른 후보는 중복 판정에서 조용히 빠져 중복 저장으로 이어질 수 있으므로 실패로 둔다.
+   if(!Array.isArray(candidates.data)||!candidates.data.every(isValidCandidateRow))return v2failure('duplicate_lookup',new Error('invalid candidate row'));
    const duplicateIssues=duplicateConflicts(effective,candidates.data as any);
    if(duplicateIssues.length)return conflictOr(v2response(409,{error:'Duplicate source transaction',violations:duplicateIssues}));
    known=candidates.data.map(r=>({id:r.id,updated_at:r.updated_at}));
