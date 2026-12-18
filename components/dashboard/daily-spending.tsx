@@ -1,6 +1,7 @@
 'use client';
 import {ChevronLeft,ChevronRight} from 'lucide-react';
 import {paymentTime} from '@/lib/transaction-time';
+import {cancelNote} from '@/lib/card-cancel';
 import {amountTier,chartPath,dayRows,dayTotals,installmentDayNote,installmentLabel,manwon} from '@/lib/finance-view';
 import TransactionMemoEditor from './transaction-memo-editor';
 import type {MemoEditorProps} from './finance-tab';
@@ -132,7 +133,7 @@ export default function DailySpending({transactions,today,coverageDay,month,sele
          <div>
            <strong>{x.title}</strong>
            <small>{x.category??'기타'}{paymentTime(x)?' · '+paymentTime(x):''}</small>
-           <small className="dailyInstallment">{installmentLabel(x)}{installment?installmentDayNote(x):''}</small>
+           <small className="dailyInstallment">{installmentLabel(x)}{installment?installmentDayNote(x):''}{cancelNote(x)}</small>
            {typeof x.metadata.memo==='string'&&x.metadata.memo&&<small className="savedMemo">{x.metadata.memo}</small>}
          </div>
          <div className="dailyTransactionActions">
