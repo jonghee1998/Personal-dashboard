@@ -2,6 +2,7 @@
 // - 취소 = 카드 거래(삼성카드 문자 samsungcard_sms 또는 피클AI samsungcard) 중 금액이 음수인 승인 행(명세서 줄 제외).
 // - 원래 결제 = 같은 가맹점(법인 표기·기호를 뺀 이름이 같거나 한쪽이 다른 쪽을 포함, 앞 글자만 같은 것은 다른 가맹점)·취소일 이전 180일 안·아직 취소되지 않은 금액이 취소 금액 이상인 양수 거래.
 //   남은 금액이 취소 금액과 같은 것(전체 취소) → 가까운 날짜 순으로 고른다. 부분 취소는 여러 번 묶일 수 있다.
+//   그래도 같으면 id 순(id 가 없으면 금액·제목·메모·카테고리 순), 취소도 시각이 같으면 id 순 — 입력 순서와 상관없음.
 // - 묶은 결과는 metadata.cancel_link 로만 표시한다(DB 행은 바꾸지 않는다). 화면의 일별·카테고리 합계는 spendAmount 로
 //   취소된 만큼 빼고, 묶인 취소 행은 0 으로 센다. 원래 결제를 못 찾은 취소는 음수 그대로 센다(합계가 맞게).
 // - 월별 청구 예상(card-bill.ts)은 원래 금액을 그대로 더한다: 승인 +X 와 취소 −X 가 같은 결제월이면 0,
@@ -10,7 +11,7 @@
 import {isStatementLine} from './card-bill.ts';
 import {paymentTime} from './transaction-time.ts';
 
-type Tx={kind?:string;title?:string|null;amount?:number|null;event_date?:string|null;metadata?:Record<string,unknown>|null};
+type Tx={id?:string|number|null;kind?:string;title?:string|null;amount?:number|null;event_date?:string|null;category?:string|null;metadata?:Record<string,unknown>|null};
 export type CancelLink=
  |{status:'full'|'partial';cancelled:number}
  |{status:'matched';original_date:string|null};
@@ -34,6 +35,37 @@ export function sameMerchant(a:unknown,b:unknown){
  return x===y||(Math.min(x.length,y.length)>=2&&(x.includes(y)||y.includes(x)));
 }
 
+/** 행 전체 내용 키: 객체 키를 사전순으로 정렬해 재귀적으로 JSON 문자열로(undefined 는 생략). 동점을 끝까지 정할 때 쓴다. */
+export function rowKey(x:unknown):string{
+ const norm=(v:unknown):unknown=>{
+  if(Array.isArray(v))return v.map(e=>e===undefined?null:norm(e));
+  if(v&&typeof v==='object'){
+   const out:Record<string,unknown>={};
+   for(const k of Object.keys(v as Record<string,unknown>).sort()){
+    const e=(v as Record<string,unknown>)[k];
+    if(e!==undefined)out[k]=norm(e);
+   }
+   return out;
+  }
+  return v;
+ };
+ return JSON.stringify(norm(x))??'';
+}
+
+// 동점 키: 문자열 < > 비교(localeCompare 아님). id 가 없으면 ''.
+const idKey=(x:Tx)=>x.id===undefined||x.id===null?'':String(x.id);
+const memoKey=(x:Tx)=>{const m=meta(x).memo;return typeof m==='string'?m:'';};
+const categoryKey=(x:Tx)=>typeof x.category==='string'?x.category:'';
+const titleKey=(x:Tx)=>typeof x.title==='string'?x.title:'';
+const cmpStr=(a:string,b:string)=>a<b?-1:a>b?1:0;
+/** 시각 다음 동점: id → 금액 오름차순 → 제목 → 메모 → 카테고리 → 행 전체 내용. */
+const tieBreak=(a:Tx,b:Tx)=>cmpStr(idKey(a),idKey(b))
+ ||(a.amount as number)-(b.amount as number)
+ ||cmpStr(titleKey(a),titleKey(b))
+ ||cmpStr(memoKey(a),memoKey(b))
+ ||cmpStr(categoryKey(a),categoryKey(b))
+ ||cmpStr(rowKey(a),rowKey(b));
+
 const stamp=(x:Tx)=>{
  const d=day(x);
  if(!d)return NaN;
@@ -48,7 +80,7 @@ const stamp=(x:Tx)=>{
 export function pairCardCancellations<T extends Tx>(items:readonly T[]){
  const cards=items.filter(isCardApproval);
  const cancels=cards.filter(x=>(x.amount as number)<0&&day(x)!==null)
-  .sort((a,b)=>stamp(a)-stamp(b)||String(day(a)).localeCompare(String(day(b))));
+  .sort((a,b)=>stamp(a)-stamp(b)||cmpStr(String(day(a)),String(day(b)))||tieBreak(a,b));
  const originals=cards.filter(x=>(x.amount as number)>0&&day(x)!==null);
  const absorbed=new Map<T,number>();
  const pairs=new Map<T,T>();
@@ -67,6 +99,7 @@ export function pairCardCancellations<T extends Tx>(items:readonly T[]){
   const best=candidates.sort((a,b)=>
    Number(left(a)!==need)-Number(left(b)!==need) // 남은 금액이 딱 맞는 것(전체 취소) 먼저
    ||(Number.isFinite(cAt-stamp(a))?cAt-stamp(a):0)-(Number.isFinite(cAt-stamp(b))?cAt-stamp(b):0) // 가까운 결제 먼저
+   ||tieBreak(a,b) // 그래도 같으면 id → 금액 → 제목 → 메모 → 카테고리 → 행 내용
   )[0];
   if(!best)continue;
   absorbed.set(best,(absorbed.get(best)??0)+need);
