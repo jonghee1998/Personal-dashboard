@@ -284,10 +284,13 @@
 - 처리(`lib/card-sms.ts`): 원문에서 금액(`누적` 금액은 건너뜀)·`MM/DD HH:MM` 승인 시각·그 뒤 가맹점·일시불/할부를 뽑아 v2 본문(`transactions` 실행 1건, 항목 1개)을 만들고 ①~⑦과 같은 `handleIngest` 로 저장한다. 원문·카드번호 끝자리·이름·누적 금액은 저장하지 않는다.
   - `run.source_system`·`metadata.source_system` = `samsungcard_sms`, `metadata.verification_source` = `card_sms`(`lib/ingest-integrity.ts` 가 거래에만 허용).
   - `external_id`·`source_record_id` = `sms-` + 지문 앞 32자, `run_id` = 지문에서 만든 고정 UUID. 지문은 `[Web발신]` 과 모든 공백을 뺀 원문의 sha256 이다. 그래서 같은 문자를 다시 보내면(줄바꿈이 달라도) ⑤ 재전송 규칙으로 200 `idempotent:true`, 저장 0건이다. 같은 가맹점·금액·분의 두 결제는 `누적` 이 달라 다른 건이 된다.
-  - 승인취소 문자는 음수 금액 항목(`metadata.sms_type` `cancel`)으로 저장한다. 승인거절·실패 문자는 저장하지 않는다.
+  - 취소 문자(`삼성NNNN취소` / `-N원`, 또는 `승인취소`)는 음수 금액 항목(`metadata.sms_type` `cancel`)으로 저장한다. 승인거절·실패 문자는 저장하지 않는다.
   - 연도는 문자에 없으므로 서울 오늘 기준 올해로 보고, 내일보다 뒤 날짜면 작년으로 본다.
 - 인식 실패: 422 `{"error":"Unrecognized card SMS","code":...}`(DB 호출 없음). code: `EMPTY`·`TOO_LONG`(2000자 초과)·`NOT_SAMSUNG_CARD`·`NOT_APPROVAL`·`FOREIGN_CURRENCY`(원화 금액 없음)·`NO_AMOUNT`·`NO_DATETIME`·`NO_MERCHANT`.
 - 피클AI 와 겹침 방지(`lib/card-sms-merge.ts`, `/api/dashboard` 응답에서만, DB 는 그대로): 문자 거래는 ① 날짜·금액이 같은 피클AI 거래와 1:1 로 짝지어지면(승인 시각이 가까운 것, 가맹점 이름이 겹치는 것 먼저) 빠지고, ② 짝이 없어도 승인 시각이 피클AI 카드 거래의 마지막 원본 시각(`metadata.as_of`) 이전이면 빠진다. 그래서 피클AI 가 같은 결제를 가져온 뒤에는 한 번만 센다. 숨긴 문자 거래의 메모는 짝지은 피클AI 거래에 메모가 없을 때 화면에 이어서 보인다.
+- 결제 취소 묶기(`lib/card-cancel.ts`, `/api/dashboard` 응답에서 겹침 방지 다음에, DB 는 그대로): 카드 거래(`samsungcard`·`samsungcard_sms`, 명세서 줄 제외) 중 음수인 취소를 같은 가맹점(법인 표기·기호를 뺀 이름이 겹침)·취소 시각 이전 180일 안·아직 안 취소된 금액이 취소 금액 이상인 결제와 묶는다(남은 금액이 딱 맞는 것, 그다음 가까운 결제 먼저). 묶은 결과는 `metadata.cancel_link`(`full`·`partial` + 취소된 금액, 취소 행은 `matched` + 원래 결제일)로 붙는다.
+  - 일별 합계·달력·카테고리·메모 검색 합계: 원래 결제는 취소된 만큼 빼서(전체 취소면 0, 할부는 뺀 금액으로 월 납부액 계산), 묶인 취소 행은 0 으로 센다. 원래 결제를 못 찾은 취소(예: 승인 문자를 받기 전 결제)는 음수 그대로 세서 합계가 줄어든다. 목록에는 `취소됨, 합계 제외`·`N원 취소됨`·`M.D 결제 취소, 합계 제외`·`취소` 설명이 붙는다.
+  - 월별 청구 예상은 원래 금액을 그대로 더한다: 승인과 취소가 같은 결제 주기면 0, 다른 주기면 카드사처럼 취소한 주기 청구에서 빠진다. 회귀 테스트 `tests/card-cancel.test.mjs`.
 - 지원 형식(회귀 테스트 `tests/card-sms.test.mjs`, 값은 가짜): 삼성카드 승인 알림(카카오 알림톡, 2026-12-11 사용자 확인)의 4줄 `삼성NNNN승인 이름` / `N원 일시불` / `MM/DD HH:MM 가맹점` / `누적N원`. SMS 의 `[Web발신]`·한 줄로 붙은 문자·CRLF·여분 공백도 같은 건으로 본다. 다른 형식의 실제 문자가 422 를 받으면 그 형식을 이 테스트에 가짜 값으로 더하고 파서를 고친다.
 
 ## ⑬ 카드 명세서 수신 (청구 기준, 2026-12-11)

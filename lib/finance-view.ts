@@ -1,5 +1,6 @@
 import {paymentTime} from './transaction-time.ts';
 import {addDays, billingCycle, dateAt, dayNumber, earlier, installmentInfo, koreanDate} from './billing-cycle.ts';
+import {spendAmount} from './card-cancel.ts';
 import {approvalSchedule, estimateBill, isStatementLine, splitBillLines, statementInstallmentTotal, statementLineType, statementsByMonth, type PlannedLine, type Statement, type StatementLineType} from './card-bill.ts';
 
 export {billingCycle, installmentInfo, koreanDate};
@@ -220,7 +221,8 @@ export function cycleBasisNote(group: {basis: BillBasis; status: CycleStatus; pl
  * 개월 수나 금액을 모르면 나눌 수 없어 null(일 합계에서 뺀다).
  */
 export function installmentDayAmount(tx: FinanceTransaction): number | null {
-  const first = approvalSchedule(tx)[0];
+  // 취소된 만큼 뺀 금액으로 나눈다(card-cancel.ts). 전체 취소면 0.
+  const first = approvalSchedule({...tx, amount: spendAmount(tx)})[0];
   return first?.installment && first.of !== null && first.amount !== null ? first.amount : null;
 }
 
@@ -243,8 +245,9 @@ function summarizeDay<T extends FinanceTransaction>(items: readonly T[], covered
       installmentShare += installmentDayAmount(item) ?? 0;
     } else {
       lumpRows.push(item);
-      if (item.amount === null) missing = true;
-      else lumpTotal += item.amount;
+      const amount = spendAmount(item);
+      if (amount === null) missing = true;
+      else lumpTotal += amount;
     }
   }
   return missing
@@ -290,7 +293,7 @@ export function memoSearch<T extends FinanceTransaction>(transactions: readonly 
   const needle = normalize(query);
   const items = needle ? transactions.filter(tx => !isStatementLine(tx)).filter(({metadata}) =>
     typeof metadata.memo === 'string' && normalize(metadata.memo).includes(needle)) : [];
-  return {items, total: items.reduce((sum, item) => sum + (item.amount ?? 0), 0)};
+  return {items, total: items.reduce((sum, item) => sum + (spendAmount(item) ?? 0), 0)};
 }
 
 /** Pass one contiguous segment of plotted coordinates per call. */
@@ -320,7 +323,7 @@ export function categoryGroups<T extends FinanceTransaction & {category?: string
     const category = item.category?.trim() || '기타';
     const group = groups.get(category) ?? {items: [], total: 0, count: 0};
     group.items.push(item);
-    group.total += item.amount ?? 0;
+    group.total += spendAmount(item) ?? 0;
     group.count += detailRows(item).length || 1;
     groups.set(category, group);
   }
