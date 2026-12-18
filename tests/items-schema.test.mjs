@@ -44,17 +44,24 @@ test('route: legacySchema 없음, status update 에 kind·archived 조건', () =
   assert.ok(line.includes(".eq('id',input.id).eq('user_id',user.id)"));
 });
 
-test('화면: 옛 형식 본문 없음, action:status 사용, 도우미 사용', () => {
+test('화면: 옛 형식 본문 없음, runChangeStatus 사용, 도우미 사용', () => {
   for (const p of ['components/dashboard/use-dashboard-data.ts']) {
     assert.ok(existsSync(new URL(`../${p}`, import.meta.url)), `${p} 없음`);
     const src = read(p);
     assert.ok(!src.includes('JSON.stringify({id:x.id,status})'), p);
-    assert.ok(src.includes("action:'status'"), p);
-    assert.ok(src.includes('setItems(cur=>revertStatus(cur,x.id,status,x.status))'), p);
-    assert.ok(src.includes('beginStatusChange(statusInFlight.current,x.id)'), p);
-    assert.ok(src.includes('endStatusChange(statusInFlight.current,x.id)'), p);
+    assert.ok(src.includes('runChangeStatus'), p);
     assert.ok(!src.includes('setItems(prev)'), p);
   }
+  const actions = read('lib/items-actions.ts');
+  assert.ok(actions.includes('revertStatus(cur,x.id,status,x.status)'));
+  assert.ok(actions.includes('beginStatusChange('));
+  assert.ok(actions.includes('endStatusChange('));
+});
+
+test('훅이 처리 함수를 부르고 옛 대체 코드가 없다', () => {
+  const src = read('components/dashboard/use-dashboard-data.ts');
+  for (const n of ['runChangeStatus', 'runAddTask', 'runRemoveTask', 'runSaveMemo']) assert.ok(src.includes(`${n}(`), n);
+  for (const s of ['data.item.metadata??', 'setItems(old=>[...old,data.item])', "fetch('/api/items'"]) assert.ok(!src.includes(s), s);
 });
 
 const HOOK = 'components/dashboard/use-dashboard-data.ts';
