@@ -737,9 +737,16 @@ async function checkTabInteractions(browser) {
 async function checkDataBoundaries(browser) {
   // ① 첫 조회 200 → 수동 새로고침 500: 오류 + '마지막 조회값 유지 중', 합성할일A 유지
   // ①-2 같은 상황에서 형식이 틀린 200(isDashboardSnapshot 실패)
-  for (const [name, bad, message] of [
+  for (const [name, bad, message, overwritten] of [
     ['경계 ① 새로고침 500 → 마지막 스냅샷 유지', route => route.fulfill(json(500, {error: '합성 오류'})), '데이터 조회에 실패했습니다'],
     ['경계 ①-2 새로고침 형식 틀린 200 → 마지막 스냅샷 유지', route => route.fulfill(json(200, {items: '합성형식오류A'})), '불완전한 조회 응답입니다'],
+    ['경계 ①-3 새로고침 배열 상태 200 → 마지막 스냅샷 유지', route => {
+      const s = dashboardSnapshot();
+      route.fulfill(json(200, {...s, syncHealth: {...s.syncHealth, transactions: {...s.syncHealth.transactions, state: ['current']}}, items: [taskBItem()]}));
+    }, '불완전한 조회 응답입니다', TASK_B],
+    ['경계 ①-4 새로고침 시각 키 누락 200 → 마지막 스냅샷 유지', route => {
+      route.fulfill(json(200, {...dashboardSnapshot(), updates: {}, items: [taskBItem()]}));
+    }, '불완전한 조회 응답입니다', TASK_B],
   ]) {
     let calls = 0;
     await boundary(browser, name, {dashboard: route => (++calls === 1 ? okDashboard() : bad)(route)}, async page => {
@@ -749,6 +756,7 @@ async function checkDataBoundaries(browser) {
       const errs = [];
       if (!await visible(errorBox(page).filter({hasText: '마지막 조회값 유지 중'}).filter({hasText: message}))) errs.push(`'${message} · 마지막 조회값 유지 중' 안 보임`);
       if (!await visible(taskPanel(page).filter({hasText: FIXTURE_TEXT.task}))) errs.push(`'${FIXTURE_TEXT.task}' 사라짐`);
+      if (overwritten && await visible(taskPanel(page).filter({hasText: overwritten}))) errs.push(`'${overwritten}' 가 반영됨(응답이 화면을 덮어씀)`);
       if (calls < 2) errs.push(`새로고침 요청 없음 (조회 ${calls}번)`);
       return errs;
     });
