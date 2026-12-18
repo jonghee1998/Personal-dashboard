@@ -75,6 +75,29 @@ test('데이터 훅: 401 → /login, 스냅샷 검사, 60초 주기, 중복 읽�
   assert.ok(src.includes('readInFlight'));
 });
 
+test('데이터 훅: 조회 판정·쓰기 알림·자동 재조회 연결', () => {
+  const src = read(HOOK);
+  for (const s of ['createReadGuard', 'canApply(', 'markStale(', 'beginWrite(', 'endWrite(', 'appendUnique(', 'keepError']) assert.ok(src.includes(s), s);
+  // 정상 스냅샷도 canApply 검사를 통과해야 반영한다(같은 함수 안에서 canApply 가 먼저).
+  const apply = src.indexOf('setItems(json.items');
+  assert.ok(apply > 0, 'setItems(json.items 없음');
+  const fnStart = src.lastIndexOf('startRead()', apply);
+  const guardAt = src.indexOf('canApply(', fnStart);
+  assert.ok(fnStart > 0 && guardAt > fnStart && guardAt < apply, 'canApply( 가 setItems(json.items 보다 앞서야 함');
+  // 반영 줄 자체에서 setError('') 는 keepError 가 false 일 때만 부른다.
+  const applyLine = src.slice(src.lastIndexOf('\n', apply), src.indexOf('\n', apply));
+  assert.match(applyLine, /if\(!keepError\)setError\(''\)/);
+  assert.ok(!/setHasSnapshot\(true\);setError\(''\)/.test(src), '반영 시 무조건 setError(\'\') 금지');
+  // 자동 재조회는 read(true), 사용자·주기 조회는 read(false)
+  assert.ok(src.includes('read(false)'));
+  assert.ok(src.includes('if(guard.current.endWrite())void read(true)'));
+  assert.match(src, /markStale\(\)/);
+  assert.ok(src.includes('mounted.current'));
+  assert.ok(src.includes('setItems(old=>appendUnique(old,row))'));
+  assert.ok(src.includes('onWriteStart:()=>guard.current.beginWrite()'));
+  for (const n of ['runChangeStatus', 'runAddTask', 'runRemoveTask', 'runSaveMemo']) assert.ok(src.includes(`${n}({...writeHooks,`), `${n} 에 쓰기 알림 전달`);
+});
+
 test('화면 셸은 fetch 를 직접 부르지 않는다', () => {
   assert.ok(!read('components/dashboard/dashboard-shell.tsx').includes('fetch('));
 });
