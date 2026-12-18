@@ -1,6 +1,6 @@
 // /api/dashboard 의 DB 조회 판정. route.ts 는 인증과 DB 어댑터(deps)만 맡는다.
 // 이 파일은 next/* 와 @/ 경로를 import 하지 않는다(tests 가 직접 import).
-// '모름'(data 없음·배열 아님·행 모양 이상·501행 이상·id 순서 역행·커서 반복·예외)은 모두 실패다.
+// '모름'(data 없음·배열 아님·행 모양 이상·501행 이상·id 순서 역행·커서 반복·요청 조건(제외 상태·혜택 분류)과 다른 행·예외)은 모두 실패다.
 // 실패는 예외로 던지지 않고 값으로 돌려준다. 빈 배열 [] 은 정상이다.
 
 export type Row=Record<string,any>;
@@ -37,13 +37,25 @@ export function isDashboardRow(r:unknown):boolean{
 const failure=(message:string,cause?:unknown)=>Object.assign(new Error(message),cause===undefined?{}:{cause});
 
 // 한 번의 조회 응답 검사. 통과하면 행 배열, 아니면 Error 와 원래 error 값.
-function checkRows(result:unknown,kind:string):{rows:Row[]}|{error:unknown}{
+// 요청 조건(DB 필터와 같은 규칙, 문자열 완전 일치): kind 같음, status 가 archived·deleted 아님,
+// category 인자가 있으면 분류 일치. isDashboardRow 는 items 쓰기 검증과 공유하므로 여기서만 검사한다.
+function inRequest(r:Row,kind:string,category?:GroupCategory):boolean{
+ if(r.kind!==kind||r.status==='archived'||r.status==='deleted')return false;
+ if(category===undefined)return true;
+ if(!('category' in r))return false; // optional 은 키 누락·undefined 도 통과시키므로 키 존재를 따로 본다
+ const c=r.category;
+ if(category==='applications')return c===null||(typeof c==='string'&&c!=='points'&&c!=='ai_subscription');
+ return c===category;
+}
+
+function checkRows(result:unknown,kind:string,category?:GroupCategory):{rows:Row[]}|{error:unknown}{
  if(!isObject(result))return {error:failure('invalid response')};
  if(result.error)return {error:result.error};
  const data=result.data;
  if(!Array.isArray(data))return {error:failure('rows missing')};
  if(data.length>DASHBOARD_PAGE_SIZE)return {error:failure('too many rows')};
- if(!data.every(r=>isDashboardRow(r)&&(r as Row).kind===kind))return {error:failure('invalid row')};
+ if(!data.every(r=>isDashboardRow(r)))return {error:failure('invalid row')};
+ if(!data.every(r=>inRequest(r as Row,kind,category)))return {error:failure('row outside request')};
  return {rows:data as Row[]};
 }
 
@@ -90,7 +102,7 @@ export async function readAllTransactions(readPage:(after:string|null)=>Promise<
 type StageResult={ok:true;rows:Row[]}|{ok:false;stage:DashboardStage;error:unknown};
 async function readGroupSafely(deps:DashboardReadDeps,stage:DashboardStage,kind:string,category?:GroupCategory):Promise<StageResult>{
  try{
-  const checked=checkRows(category===undefined?await deps.readGroup(kind):await deps.readGroup(kind,category),kind);
+  const checked=checkRows(category===undefined?await deps.readGroup(kind):await deps.readGroup(kind,category),kind,category);
   return 'error' in checked?{ok:false,stage,error:checked.error}:{ok:true,rows:checked.rows};
  }catch(error){return {ok:false,stage,error};}
 }
