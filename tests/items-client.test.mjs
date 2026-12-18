@@ -110,7 +110,16 @@ test('saveMemo: 불일치 → throw, 정상 → metadata', async () => {
   await expectThrow(() => saveMemo(okFetch({item: txRow({id: OTHER})}), ID, '합성메모'));
 });
 
-test('요청 모양: 메서드·URL·본문·fetch 1회', async () => {
+test('saveStatus·saveMemo: 대문자 ID 는 소문자 id 응답도 성공, 다른 id 는 throw', async () => {
+  const UP = ID.toUpperCase();
+  assert.equal(await saveStatus(okFetch({item: taskRow({status: 'done'})}), UP, 'done'), undefined);
+  assert.deepEqual(await saveMemo(okFetch({item: txRow()}), UP, '합성메모'), {memo: '합성메모'});
+  assert.equal(await saveStatus(okFetch({item: taskRow({id: UP, status: 'done'})}), ID, 'done'), undefined);
+  await expectThrow(() => saveStatus(okFetch({item: taskRow({id: OTHER.toUpperCase(), status: 'done'})}), UP, 'done'));
+  await expectThrow(() => saveMemo(okFetch({item: txRow({id: OTHER.toUpperCase()})}), UP, '합성메모'));
+});
+
+test('요청 모양:메서드·URL·본문·fetch 1회', async () => {
   const check = (f, method, body) => {
     assert.equal(f.calls.length, 1);
     assert.equal(f.calls[0].url, '/api/items');

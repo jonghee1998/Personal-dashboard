@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
   asRecord, statusRowMatches, memoRowMatches, createdTaskRowMatches,
-  isStatusWriteResult, isMemoWriteResult, isCreatedTaskResult, isArchivedTaskResult, WRITE_UNVERIFIED,
+  isStatusWriteResult, isMemoWriteResult, isCreatedTaskResult, isArchivedTaskResult, WRITE_UNVERIFIED, sameUuid,
 } from '../lib/items-write.ts';
 
 const USER_A = '00000000-0000-4000-8000-00000000aaa1'; // 친구A(가짜)
 const USER_B = '00000000-0000-4000-8000-00000000bbb2'; // 친구B(가짜)
 const ID = '00000000-0000-4000-8000-0000000000d1';
 const OTHER_ID = '00000000-0000-4000-8000-0000000000d2';
+const EXT = 'manual-합성-d1';
 const base = {
   id: ID, user_id: USER_A, external_id: 'manual-합성-d1', description: null, amount: null, currency: 'KRW',
   category: null, source: null, event_date: null, due_date: null, url: null,
@@ -25,8 +26,13 @@ const BAD = [null, undefined, {}, [], [taskRow()], '합성문자열'];
 
 test('items-write.ts: export 목록, next/·@/·any 없음', () => {
   const src = readFileSync(new URL('../lib/items-write.ts', import.meta.url), 'utf8');
-  for (const name of ['asRecord', 'statusRowMatches', 'memoRowMatches', 'createdTaskRowMatches', 'isStatusWriteResult', 'isMemoWriteResult', 'isCreatedTaskResult', 'isArchivedTaskResult', 'WRITE_UNVERIFIED'])
+  for (const name of ['asRecord', 'statusRowMatches', 'memoRowMatches', 'createdTaskRowMatches', 'isStatusWriteResult', 'isMemoWriteResult', 'isCreatedTaskResult', 'isArchivedTaskResult', 'WRITE_UNVERIFIED', 'sameUuid'])
     assert.match(src, new RegExp(`export (const|function) ${name}\\b`), name);
+  for (const fn of ['statusRowMatches', 'memoRowMatches', 'isArchivedTaskResult']) {
+    const body = src.slice(src.indexOf(`export function ${fn}`)).split('\n}')[0];
+    assert.doesNotMatch(body, /rec\.id===id/, fn);
+    assert.match(body, /sameUuid\(rec\.id,id\)/, fn);
+  }
   assert.doesNotMatch(src, /from ['"]next\//);
   assert.doesNotMatch(src, /from ['"]@\//);
   assert.doesNotMatch(src, /\bany\b/);
@@ -47,8 +53,61 @@ test('정상 행은 true', () => {
   assert.equal(createdTaskRowMatches(taskRow(), '합성할일A'), true);
   assert.equal(isStatusWriteResult(settlementRow(), ID, 'done', USER_A), true);
   assert.equal(isMemoWriteResult(txRow(), ID, '합성메모', USER_A), true);
-  assert.equal(isCreatedTaskResult(taskRow(), '합성할일A', USER_A), true);
+  assert.equal(isCreatedTaskResult(taskRow(), '합성할일A', EXT, USER_A), true);
+  assert.equal(isCreatedTaskResult(taskRow({external_id: ''}), '합성할일A', '', USER_A), false); // 행·인자 모두 빈 문자열이어도 거부
   assert.equal(isArchivedTaskResult({id: ID}, ID), true);
+});
+
+test('sameUuid: 경우 표', () => {
+  for (const [a, b] of [[ID, ID], [ID.toLowerCase(), ID.toUpperCase()], [ID.toUpperCase(), ID.toLowerCase()], ['00000000-0000-4000-8000-0000000000Ab', '00000000-0000-4000-8000-0000000000aB']])
+    assert.equal(sameUuid(a, b), true, `${a} ${b}`);
+  assert.equal(sameUuid(OTHER_ID, ID), false);
+  assert.equal(sameUuid(OTHER_ID.toUpperCase(), ID), false);
+  for (const v of [null, undefined, 1, {}, '']) { assert.equal(sameUuid(v, ID), false); assert.equal(sameUuid(ID, v), false); }
+  assert.equal(sameUuid(null, null), false);
+  assert.equal(sameUuid('', ''), false);
+  assert.equal(sameUuid('not-a-uuid', 'not-a-uuid'), false);
+  assert.equal(sameUuid(' ' + ID, ID), false);
+  assert.equal(sameUuid(ID, ID + ' '), false);
+  assert.equal(sameUuid(ID.replace(/-/g, ''), ID), false);
+  assert.equal(sameUuid('{' + ID + '}', ID), false);
+});
+
+test('UUID 대소문자: 요청·행 어느 쪽이 대문자여도 true', () => {
+  const UP = ID.toUpperCase();
+  assert.equal(statusRowMatches(settlementRow(), UP, 'done'), true);
+  assert.equal(memoRowMatches(txRow(), UP, '합성메모'), true);
+  assert.equal(isArchivedTaskResult({id: ID}, UP), true);
+  assert.equal(isStatusWriteResult(settlementRow(), UP, 'done', USER_A), true);
+  assert.equal(isMemoWriteResult(txRow(), UP, '합성메모', USER_A), true);
+  assert.equal(statusRowMatches(settlementRow({id: UP}), ID, 'done'), true);
+  assert.equal(memoRowMatches(txRow({id: UP}), ID, '합성메모'), true);
+  assert.equal(isArchivedTaskResult({id: UP}, ID), true);
+  assert.equal(isStatusWriteResult(settlementRow({id: UP}), ID, 'done', USER_A), true);
+  assert.equal(isMemoWriteResult(txRow({id: UP}), ID, '합성메모', USER_A), true);
+});
+
+test('대소문자 무시해도 다른 값·잘못된 상태·다른 소유자·news 는 false', () => {
+  const UP = ID.toUpperCase();
+  assert.equal(statusRowMatches(settlementRow({id: OTHER_ID.toUpperCase()}), ID, 'done'), false);
+  assert.equal(memoRowMatches(txRow({id: OTHER_ID.toUpperCase()}), UP, '합성메모'), false);
+  assert.equal(isArchivedTaskResult({id: OTHER_ID.toUpperCase()}, ID), false);
+  assert.equal(statusRowMatches(settlementRow({status: 'pending'}), UP, 'done'), false);
+  assert.equal(isStatusWriteResult(settlementRow({user_id: USER_B}), UP, 'done', USER_A), false);
+  assert.equal(isMemoWriteResult(txRow({user_id: USER_B}), UP, '합성메모', USER_A), false);
+  assert.equal(statusRowMatches(settlementRow({kind: 'news'}), UP, 'done'), false);
+});
+
+test('isCreatedTaskResult: external_id 대조', () => {
+  assert.equal(isCreatedTaskResult(taskRow(), '합성할일A', EXT, USER_A), true);
+  assert.equal(isCreatedTaskResult(taskRow({external_id: 'manual-합성-zz'}), '합성할일A', EXT, USER_A), false);
+  assert.equal(isCreatedTaskResult(without(taskRow(), 'external_id'), '합성할일A', EXT, USER_A), false);
+  assert.equal(isCreatedTaskResult(taskRow(), '합성할일A', '', USER_A), false);
+  assert.equal(isCreatedTaskResult(taskRow(), '합성할일A', undefined, USER_A), false);
+  assert.equal(isCreatedTaskResult(taskRow(), '합성할일A', 1, USER_A), false);
+  assert.equal(isCreatedTaskResult(taskRow({external_id: EXT.toUpperCase()}), '합성할일A', EXT, USER_A), false); // external_id 는 엄격 일치
+  assert.equal(isCreatedTaskResult(taskRow({user_id: USER_B}), '합성할일A', EXT, USER_A), false);
+  assert.equal(isCreatedTaskResult(taskRow({status: 'done'}), '합성할일A', EXT, USER_A), false);
 });
 
 test('빈 값·모양 이상은 모두 false', () => {
@@ -58,7 +117,7 @@ test('빈 값·모양 이상은 모두 false', () => {
     assert.equal(createdTaskRowMatches(v, '합성할일A'), false, String(v));
     assert.equal(isStatusWriteResult(v, ID, 'done', USER_A), false, String(v));
     assert.equal(isMemoWriteResult(v, ID, '합성메모', USER_A), false, String(v));
-    assert.equal(isCreatedTaskResult(v, '합성할일A', USER_A), false, String(v));
+    assert.equal(isCreatedTaskResult(v, '합성할일A', EXT, USER_A), false, String(v));
     assert.equal(isArchivedTaskResult(v, ID), false, String(v));
   }
 });
@@ -105,7 +164,7 @@ test('소유자: user_id 다름·누락·빈 userId 는 false, 같으면 true', 
   const cases = [
     [r => isStatusWriteResult(r, ID, 'done', USER_A), settlementRow, (r, u) => isStatusWriteResult(r, ID, 'done', u)],
     [r => isMemoWriteResult(r, ID, '합성메모', USER_A), txRow, (r, u) => isMemoWriteResult(r, ID, '합성메모', u)],
-    [r => isCreatedTaskResult(r, '합성할일A', USER_A), taskRow, (r, u) => isCreatedTaskResult(r, '합성할일A', u)],
+    [r => isCreatedTaskResult(r, '합성할일A', EXT, USER_A), taskRow, (r, u) => isCreatedTaskResult(r, '합성할일A', EXT, u)],
   ];
   for (const [check, make, withUser] of cases) {
     assert.equal(check(make()), true);
@@ -139,7 +198,9 @@ test('route: 4분기 모두 검증 함수·user.id·Write unverified 500 no-stor
   assert.ok(after(memoPart, "{error:'Transaction not found'}", 'isMemoWriteResult('));
   const postTry = post.slice(post.indexOf('try{\n'), post.lastIndexOf('}catch{return'));
   assert.ok(postTry.includes('adminDb()'), 'POST try 블록을 못 찾음');
-  assert.match(postTry, /if\(!isCreatedTaskResult\(data,parsed\.data\.title,user\.id\)\)/);
+  assert.match(postTry, /const externalId='manual-'\+crypto\.randomUUID\(\)/);
+  assert.match(postTry, /external_id:externalId/);
+  assert.match(postTry, /if\(!isCreatedTaskResult\(data,parsed\.data\.title,externalId,user\.id\)\)/);
   assert.match(postTry, UNVERIFIED);
   assert.ok(after(postTry, "{error:'Create failed'},{status:400}", 'isCreatedTaskResult('));
   assert.match(del, /if\(!isArchivedTaskResult\(data,parsed\.data\.id\)\)/);
