@@ -3,13 +3,66 @@ import assert from 'node:assert/strict';
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {isDashboardSnapshot, monitoredSources, registeredCoverageDay, seoulDay} from '../lib/dashboard-freshness.ts';
-import {dashboardSnapshot, FIXTURE_DAY, FIXTURE_NEWS_CATEGORY, FIXTURE_NEWS_CATEGORY_B, FIXTURE_NOW, FIXTURE_PREVIOUS_DAY, FIXTURE_TEXT} from '../scripts/screens/dashboard-fixture.mjs';
+import {dashboardSnapshot, FIXTURE_DAY, FIXTURE_NEWS_CATEGORY, FIXTURE_NEWS_CATEGORY_B, FIXTURE_NOW, FIXTURE_PREVIOUS_DAY, FIXTURE_TEXT, taskBItem} from '../scripts/screens/dashboard-fixture.mjs';
+import {isDashboardRow} from '../lib/dashboard-read.ts';
+import {createTask, saveMemo} from '../lib/items-client.ts';
 import {firstDomDifference} from '../scripts/screens/dom-skeleton.mjs';
 
 const TABS = ['home', 'finance', 'news', 'benefits', 'journal'];
 
 test('합성 대시보드 응답은 isDashboardSnapshot 을 통과한다', () => {
   assert.equal(isDashboardSnapshot(dashboardSnapshot()), true);
+});
+
+// 화면 검사(run.mjs)가 /api/items 성공 응답으로 쓰는 합성 행이 실제 화면 쓰기 검증(items-client)을 통과하는지.
+// 단위 테스트의 가짜 행과 화면 합성 행이 따로 놀아 CI screens 만 깨졌던 회귀를 막는다.
+const okRes = body => async () => ({ok: true, status: 200, json: async () => body});
+const withoutExternalId = row => { const {external_id, ...rest} = row; return rest; };
+const memoResponse = (row, memo) => ({...row, metadata: {...row.metadata, memo}});
+
+test('합성 행은 모두 서로 다른 합성 external_id 를 갖고 isDashboardRow 를 통과한다', () => {
+  const rows = [...dashboardSnapshot().items, taskBItem()];
+  const ids = rows.map(x => x.external_id);
+  for (const [i, x] of rows.entries()) {
+    assert.equal(typeof x.external_id, 'string', x.title);
+    assert.match(x.external_id, /^synthetic-/, x.title);
+    assert.equal(isDashboardRow(x), true, x.title);
+    assert.equal(isDashboardRow(withoutExternalId(x)), false, `${x.title}: external_id 없이도 통과함 (${i})`);
+  }
+  assert.equal(new Set(ids).size, ids.length, 'external_id 중복');
+  assert.deepEqual(dashboardSnapshot().items.map(x => x.external_id), dashboardSnapshot().items.map(x => x.external_id));
+});
+
+test('화면 할 일 추가 성공 응답(합성할일B)은 createTask 검증을 통과한다', async () => {
+  const b = taskBItem();
+  const a = dashboardSnapshot().items.find(x => x.title === FIXTURE_TEXT.task);
+  assert.equal(b.title, '합성할일B');
+  assert.notEqual(b.id, a.id);
+  assert.notEqual(b.external_id, a.external_id);
+  const row = await createTask(okRes({item: b}), '합성할일B');
+  assert.equal(row.id, b.id);
+  assert.equal(row.title, '합성할일B');
+  assert.equal(row.kind, 'task');
+  assert.equal(row.status, 'pending');
+});
+
+test('화면 메모 저장 성공 응답(일반·지난달 거래)은 saveMemo 검증을 통과한다', async () => {
+  const items = dashboardSnapshot().items;
+  for (const [title, memo] of [[FIXTURE_TEXT.merchant, '합성메모A'], [FIXTURE_TEXT.previousMerchant, '합성메모초안C']]) {
+    const row = items.find(x => x.title === title);
+    assert.equal(row.kind, 'transaction');
+    const metadata = await saveMemo(okRes({item: memoResponse(row, memo)}), row.id, memo);
+    assert.equal(metadata.memo, memo, title);
+  }
+});
+
+test('화면 합성 응답에서 external_id 를 지우면 createTask·saveMemo 가 거절한다', async () => {
+  await assert.rejects(createTask(okRes({item: withoutExternalId(taskBItem())}), '합성할일B'));
+  const items = dashboardSnapshot().items;
+  for (const title of [FIXTURE_TEXT.merchant, FIXTURE_TEXT.previousMerchant]) {
+    const row = items.find(x => x.title === title);
+    await assert.rejects(saveMemo(okRes({item: withoutExternalId(memoResponse(row, '합성메모A'))}), row.id, '합성메모A'), title);
+  }
 });
 
 test('필요한 kind 가 모두 있고 benefit 은 points·ai_subscription 을 갖는다', () => {

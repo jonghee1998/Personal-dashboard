@@ -3,7 +3,7 @@
 // 화면 상태(탭·폼·초안·펼침)는 셸이 갖고, 이 훅은 데이터 상태와 동작만 갖는다.
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {browserDb} from '@/lib/supabase';
-import {beginStatusChange,endStatusChange,revertStatus} from '@/lib/items-state';
+import {runAddTask,runChangeStatus,runRemoveTask,runSaveMemo} from '@/lib/items-actions';
 import {isDashboardSnapshot} from '@/lib/dashboard-freshness';
 import type {SyncHealth} from '@/lib/dashboard-freshness';
 
@@ -39,44 +39,19 @@ export function useDashboardData(){
    try{if(await refresh())setRefreshNotice('DB 조회 완료 · 원본 확인 시각 참고');}
    finally{setRefreshing(false);}
  };
- const change=async(x:Item,status:string)=>{if(!beginStatusChange(statusInFlight.current,x.id))return;setStatusBusy([...statusInFlight.current]);setItems(old=>old.map(y=>y.id===x.id?{...y,status}:y));try{const res=await fetch('/api/items',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'status',id:x.id,status})});if(!res.ok)throw new Error('저장 실패')}catch{setItems(cur=>revertStatus(cur,x.id,status,x.status));setError('상태 저장에 실패했습니다')}finally{endStatusChange(statusInFlight.current,x.id);setStatusBusy([...statusInFlight.current])}};
+ // 저장은 됐는데 응답이 깨져 실패로 처리되면 상태 체크가 되돌아가 보일 수 있다. 60초 주기 refresh 가 바로잡으므로 그대로 둔다.
+ const change=(x:Item,status:string)=>runChangeStatus({fetchFn:fetch,inFlight:statusInFlight.current,setBusy:setStatusBusy,setItems,setError},x,status);
  /** 성공하면 true(호출자가 입력을 비운다), 실패·중복이면 false(입력 유지) */
  const addTask=async(draft:string)=>{
-   const title=draft.trim();if(!title||taskBusy||taskInFlight.current)return false;
-   taskInFlight.current=true;setTaskBusy(true);setError('');
-   try{
-     const response=await fetch('/api/items',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title})});
-     if(!response.ok)throw new Error('추가 실패');
-     const data=await response.json();
-     setItems(old=>[...old,data.item]);
-     return true;
-   }catch{setError('할 일을 추가하지 못했습니다. 다시 시도해 주세요.');return false;}
-   finally{taskInFlight.current=false;setTaskBusy(false)}
+   if(taskBusy)return false;
+   return runAddTask({fetchFn:fetch,inFlight:taskInFlight,setBusy:setTaskBusy,append:row=>setItems(old=>[...old,row]),setError},draft);
  };
  const removeTask=async(x:Item)=>{
-   if(taskRemoving||removeInFlight.current)return;
-   removeInFlight.current=true;setTaskRemoving(x.id);setError('');
-   try{
-     const response=await fetch('/api/items',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});
-     if(!response.ok)throw new Error('삭제 실패');
-     setItems(old=>old.map(y=>y.id===x.id?{...y,status:'archived'}:y));
-   }catch{setError('할 일을 삭제하지 못했습니다. 다시 시도해 주세요.')}
-   finally{removeInFlight.current=false;setTaskRemoving(null)}
+   if(taskRemoving)return;
+   await runRemoveTask({fetchFn:fetch,inFlight:removeInFlight,setRemoving:setTaskRemoving,archive:id=>setItems(old=>old.map(y=>y.id===id?{...y,status:'archived'}:y)),setError},x);
  };
  /** 실패하면 오류를 두고 throw 한다(호출자가 초안을 유지한다). */
- const saveMemoValue=async(x:Item,value:string)=>{
-   const memo=value.trim();
-   try{
-     const res=await fetch('/api/items',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'memo',id:x.id,memo})});
-     if(!res.ok)throw new Error('메모 저장 실패');
-     const data=await res.json();
-     setItems(old=>old.map(y=>y.id===x.id?{...y,metadata:data.item.metadata??{...y.metadata,memo}}:y));
-     setError('');
-   }catch{
-     setError('거래 메모를 저장하지 못했습니다. 다시 시도해 주세요.');
-     throw new Error('메모 저장 실패');
-   }
- };
+ const saveMemoValue=(x:Item,value:string)=>runSaveMemo({fetchFn:fetch,applyMetadata:(id,metadata)=>setItems(old=>old.map(y=>y.id===id?{...y,metadata}:y)),setError},x,value);
  const signOut=async()=>{await browserDb().auth.signOut();window.location.href='/login'};
  return {rawItems,updates,sourceUpdates,syncHealth,hasSnapshot,loading,error,statusBusy,userEmail,refreshing,refreshNotice,taskBusy,taskRemoving,refresh,manualRefresh,change,addTask,removeTask,saveMemoValue,signOut};
 }

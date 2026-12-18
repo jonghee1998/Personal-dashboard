@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {handleIngest,buildRowsV2,readAllPages,normalizeSourceId} from '../lib/ingest-service.ts';
+import {handleIngest,buildRowsV2,readAllPages,normalizeSourceId,INGEST_PAGE_SIZE} from '../lib/ingest-service.ts';
 import {parseIngestV2} from '../lib/ingest-v2.ts';
 import {strongTransactionKey} from '../lib/transaction-reconciliation.ts';
 
@@ -99,24 +99,47 @@ test('숫자 2 가 아닌 version·배열·null·문자열 본문 → 410, deps 
  assert.deepEqual(calls,[]);
 });
 
+// 정렬된 가짜 id 행: prefix + 4자리 번호(문자열 '<' 순서 = 번호 순서). SQL 계약대로 커서는 페이지 마지막 행 id.
+const idPage=(prefix,n,from=0)=>Array.from({length:n},(_,i)=>({id:prefix+String(from+i).padStart(4,'0')}));
+const lastId=rows=>rows[rows.length-1].id;
+
 test('readAllPages: next_after 로 500·500·200 을 이어 읽음',async()=>{
- const pages={null:{n:500,next:'a'},a:{n:500,next:'b'},b:{n:200,next:null}};const afters=[];
- const r=await readAllPages(async after=>{afters.push(after);const p=pages[String(after)];return {data:{rows:Array.from({length:p.n},(_,i)=>({id:String(after)+i})),next_after:p.next},error:null};});
- assert.equal(r.error,null);assert.equal(r.data.length,1200);assert.deepEqual(afters,[null,'a','b']);
+ const p1=idPage('p1-',500),p2=idPage('p2-',500),p3=idPage('p3-',200);
+ const pages={null:{rows:p1,next:lastId(p1)},[lastId(p1)]:{rows:p2,next:lastId(p2)},[lastId(p2)]:{rows:p3,next:null}};const afters=[];
+ const r=await readAllPages(async after=>{afters.push(after);const p=pages[String(after)];return {data:{rows:p.rows,next_after:p.next},error:null};});
+ assert.equal(r.error,null);assert.equal(r.data.length,1200);assert.deepEqual(afters,[null,'p1-0499','p2-0499']);
 });
 
 test('readAllPages: 한 페이지 200개여도 next_after 가 있으면 계속',async()=>{
  let calls=0;
- const r=await readAllPages(async after=>{calls++;return {data:{rows:Array.from({length:200},()=>({})),next_after:after===null?'p1':null},error:null};});
- assert.equal(calls,2);assert.equal(r.data.length,400);
+ const p1=idPage('p1-',200),p2=idPage('p2-',200);
+ const r=await readAllPages(async after=>{calls++;return {data:after===null?{rows:p1,next_after:lastId(p1)}:{rows:p2,next_after:null},error:null};});
+ assert.equal(calls,2);assert.equal(r.error,null);assert.equal(r.data.length,400);
 });
 
-test('readAllPages: 같은 next_after 반복 → 오류, 중간 페이지 오류 → error',async()=>{
+test('readAllPages [잘림]: 짧은 페이지(200행)·커서=마지막 id 면 행 개수로 끝내지 않고 다음 페이지까지 읽음',async()=>{
+ const p1=idPage('a-',200),p2=idPage('b-',INGEST_PAGE_SIZE),p3=idPage('c-',1);const afters=[];
+ const pages={null:{rows:p1,next:lastId(p1)},[lastId(p1)]:{rows:p2,next:lastId(p2)},[lastId(p2)]:{rows:p3,next:null}};
+ const r=await readAllPages(async after=>{afters.push(after);const p=pages[String(after)];return {data:{rows:p.rows,next_after:p.next},error:null};});
+ assert.equal(r.error,null);assert.deepEqual(afters,[null,'a-0199','b-0499']);
+ assert.deepEqual(r.data,[...p1,...p2,...p3]);
+});
+
+test('readAllPages [잘림]: 500·500·200 이어읽기는 1200행을 페이지 순서대로 모으고 after 는 앞 페이지 마지막 id',async()=>{
+ const p1=idPage('k-',INGEST_PAGE_SIZE,0),p2=idPage('k-',INGEST_PAGE_SIZE,500),p3=idPage('k-',200,1000);const afters=[];
+ const pages={null:{rows:p1,next:lastId(p1)},[lastId(p1)]:{rows:p2,next:lastId(p2)},[lastId(p2)]:{rows:p3,next:null}};
+ const r=await readAllPages(async after=>{afters.push(after);const p=pages[String(after)];return {data:{rows:p.rows,next_after:p.next},error:null};});
+ assert.equal(r.error,null);assert.deepEqual(afters,[null,'k-0499','k-0999']);
+ assert.equal(r.data.length,1200);assert.deepEqual(r.data.map(x=>x.id),idPage('k-',1200).map(x=>x.id));
+});
+
+test('readAllPages: 같은 next_after 반복 → repeated page cursor, 중간 페이지 오류 → error',async()=>{
  let calls=0;
- const loop=await readAllPages(async()=>{calls++;return {data:{rows:[{}],next_after:'same'},error:null};});
- assert.equal(loop.data,null);assert.ok(loop.error);assert.ok(calls<=3);
+ // 모든 페이지가 rows [{id:'same'}]·next_after 'same': 둘째 페이지에서 반복 커서(id 순서 검사보다 먼저)
+ const loop=await readAllPages(async()=>{calls++;return {data:{rows:[{id:'same'}],next_after:'same'},error:null};});
+ assert.equal(loop.data,null);assert.ok(loop.error instanceof Error);assert.equal(loop.error.message,'repeated page cursor');assert.equal(calls,2);
  const err={code:'PGRST301'};
- const mid=await readAllPages(async after=>after===null?{data:{rows:[{}],next_after:'x'},error:null}:{data:null,error:err});
+ const mid=await readAllPages(async after=>after===null?{data:{rows:[{id:'x'}],next_after:'x'},error:null}:{data:null,error:err});
  assert.deepEqual(mid,{data:null,error:err});
 });
 
@@ -395,27 +418,122 @@ const isCursorFail=(r,label)=>{isFail(r,label);assert.equal(r.error.message,'inv
 
 test('readAllPages: next_after 키 누락·undefined·빈 문자열·숫자·둘째 페이지 누락 → data null·error',async()=>{
  let calls=0;
- const a=await readAllPages(async()=>{calls++;return {data:{rows:[{}]},error:null};});
+ // 행은 id 를 가진 정상 행(id 없는 행은 커서 검사보다 먼저 invalid page 가 된다).
+ const a=await readAllPages(async()=>{calls++;return {data:{rows:[{id:'r1'}]},error:null};});
  isFail(a,'키 없음');assert.equal(calls,1);assert.equal(a.error.message,'invalid page cursor');
- isCursorFail(await onePage({rows:[{}]}),'키 없음');
- isCursorFail(await onePage({rows:[{}],next_after:undefined}),'undefined');
- isCursorFail(await onePage({rows:[{}],next_after:''}),'빈 문자열');
- isCursorFail(await onePage({rows:[{}],next_after:123}),'숫자');
- for(const v of [{},['x'],true,false])isCursorFail(await onePage({rows:[{}],next_after:v}),JSON.stringify(v));
+ isCursorFail(await onePage({rows:[{id:'r1'}]}),'키 없음');
+ isCursorFail(await onePage({rows:[{id:'r1'}],next_after:undefined}),'undefined');
+ isCursorFail(await onePage({rows:[{id:'r1'}],next_after:''}),'빈 문자열');
+ isCursorFail(await onePage({rows:[{id:'r1'}],next_after:123}),'숫자');
+ for(const v of [{},['x'],true,false])isCursorFail(await onePage({rows:[{id:'r1'}],next_after:v}),JSON.stringify(v));
  const afters=[];
- const e=await readAllPages(async after=>{afters.push(after);return after===null?{data:{rows:[{id:'p1-0'}],next_after:'p1'},error:null}:{data:{rows:[{id:'p2-0'}]},error:null};});
- isFail(e,'둘째 페이지 키 없음');assert.deepEqual(afters,[null,'p1']);
+ const e=await readAllPages(async after=>{afters.push(after);return after===null?{data:{rows:[{id:'p1-0'}],next_after:'p1-0'},error:null}:{data:{rows:[{id:'p2-0'}]},error:null};});
+ isFail(e,'둘째 페이지 키 없음');assert.equal(e.error.message,'invalid page cursor');assert.deepEqual(afters,[null,'p1-0']);
 });
 
 test('readAllPages: rows 원소가 null·배열·문자열·숫자면 invalid page, 명시적 next_after null 은 정상 종료',async()=>{
  for(const bad of [null,[],'x',5]){
-  const r=await onePage({rows:[{},bad],next_after:null});
+  const r=await onePage({rows:[{id:'r1'},bad],next_after:null});
   isFail(r,JSON.stringify(bad));assert.equal(r.error.message,'invalid page');
  }
  isFail(await onePage(null),'data null');
  isFail(await onePage({rows:'x',next_after:null}),'rows 문자열');
- const ok=await onePage({rows:[{id:'r1'},{id:'r2'},{}],next_after:null});
- assert.equal(ok.error,null);assert.equal(ok.data.length,3);
+ const ok=await onePage({rows:[{id:'r1'},{id:'r2'}],next_after:null});
+ assert.equal(ok.error,null);assert.equal(ok.data.length,2);
+ // 예전에는 id 없는 행({})도 정상으로 받았다. SQL 계약상 행은 항상 id(uuid) 를 가지므로 id 없는 행은 '모름'이라 invalid page 로 바꿨다(Step 3 (a)).
+ const noId=await onePage({rows:[{id:'r1'},{id:'r2'},{}],next_after:null});
+ isFail(noId,'id 없는 행');assert.equal(noId.error.message,'invalid page');
+});
+
+// ---------------- 키셋 페이지 커서·id 대조(SQL 계약: id 오름차순·페이지당 최대 500행·next_after = 마지막 행 id) ----------------
+// 페이지 목록을 차례로 돌려준다. 목록보다 더 읽으면 예외로 테스트를 깨뜨린다(판정 뒤 더 읽지 않음을 확인).
+const pagesOf=async list=>{const afters=[];const r=await readAllPages(async after=>{afters.push(after);const p=list[afters.length-1];if(p===undefined)throw new Error('읽지 말아야 할 페이지');return {data:p,error:null};});r.afters=afters;return r;};
+const failWith=(r,msg,label)=>{assert.equal(r.data,null,label);assert.ok(r.error instanceof Error,label);assert.equal(r.error.message,msg,label);};
+const ids=(...xs)=>xs.map(id=>({id}));
+
+test('readAllPages: next_after 가 마지막 행 id 와 다름·역행·행 0개인데 커서 → page cursor mismatch',async()=>{
+ // 마지막 id 'a' 인데 커서 'z': 뒤에 빈 종료 페이지가 있어도 실패하고 그 페이지는 읽지 않는다.
+ let r=await pagesOf([{rows:ids('a'),next_after:'z'},{rows:[],next_after:null}]);
+ failWith(r,'page cursor mismatch','커서≠마지막 id');assert.deepEqual(r.afters,[null]);
+ // 커서가 이전 페이지 id 로 역행(반복 커서는 아님)
+ r=await pagesOf([{rows:ids('a','b'),next_after:'b'},{rows:ids('c','d'),next_after:'a'},{rows:[],next_after:null}]);
+ failWith(r,'page cursor mismatch','커서 역행');assert.deepEqual(r.afters,[null,'b']);
+ // 행 0개 + 커서 문자열(첫 페이지·둘째 페이지)
+ failWith(await pagesOf([{rows:[],next_after:'a'},{rows:[],next_after:null}]),'page cursor mismatch','첫 페이지 빈 rows + 커서');
+ failWith(await pagesOf([{rows:ids('a'),next_after:'a'},{rows:[],next_after:'b'},{rows:[],next_after:null}]),'page cursor mismatch','둘째 페이지 빈 rows + 커서');
+ // 커서가 마지막 id 가 아닌 중간 id
+ failWith(await pagesOf([{rows:ids('a','b','c'),next_after:'b'},{rows:[],next_after:null}]),'page cursor mismatch','커서가 중간 id');
+});
+
+test('readAllPages: 페이지 안 id 역순·중복, 둘째 페이지 첫 id 가 after 이하 → page id order',async()=>{
+ failWith(await pagesOf([{rows:ids('b','a'),next_after:null}]),'page id order','역순 + null 종료 페이지');
+ failWith(await pagesOf([{rows:ids('a','a'),next_after:null}]),'page id order','중복 + null 종료 페이지');
+ failWith(await pagesOf([{rows:ids('b','a'),next_after:'a'}]),'page id order','역순 + 마지막 id 커서');
+ failWith(await pagesOf([{rows:ids('a','c','b','d'),next_after:'d'}]),'page id order','중간 역순');
+ // 둘째 페이지 첫 id 가 after('b') 와 같음·작음
+ let r=await pagesOf([{rows:ids('a','b'),next_after:'b'},{rows:ids('b','c'),next_after:'c'},{rows:[],next_after:null}]);
+ failWith(r,'page id order','첫 id = after');assert.deepEqual(r.afters,[null,'b']);
+ failWith(await pagesOf([{rows:ids('a','b'),next_after:'b'},{rows:ids('a'),next_after:null}]),'page id order','첫 id < after + null 종료');
+});
+
+test('readAllPages: 행 id 누락·빈 문자열·숫자 → invalid page',async()=>{
+ for(const [label,row] of [['id 없음',{}],['id 빈 문자열',{id:''}],['id 숫자',{id:5}],['id null',{id:null}]]){
+  failWith(await pagesOf([{rows:[{id:'a'},row],next_after:null}]),'invalid page',label+' + null');
+  failWith(await pagesOf([{rows:[row],next_after:'a'},{rows:[],next_after:null}]),'invalid page',label+' + 커서');
+  // 둘째 페이지에서 나와도 같다(앞 페이지 rows 는 버림)
+  failWith(await pagesOf([{rows:ids('a'),next_after:'a'},{rows:[{id:'b'},row],next_after:null}]),'invalid page',label+' 둘째 페이지');
+ }
+});
+
+test('readAllPages: 501행 페이지는 next_after 가 null 이어도·커서여도 invalid page',async()=>{
+ assert.equal(INGEST_PAGE_SIZE,500);
+ const big=idPage('r',INGEST_PAGE_SIZE+1);
+ failWith(await pagesOf([{rows:big,next_after:null}]),'invalid page','501행 + null');
+ failWith(await pagesOf([{rows:big,next_after:lastId(big)},{rows:[],next_after:null}]),'invalid page','501행 + 커서');
+ // 둘째 페이지가 501행이어도 같다
+ failWith(await pagesOf([{rows:ids('a'),next_after:'a'},{rows:idPage('b',501),next_after:null}]),'invalid page','둘째 페이지 501행');
+});
+
+test('readAllPages: 정상 대조군 — 행 0개 null 종료, 짧은 페이지 + 정상 커서는 계속, 500행 + null 통과',async()=>{
+ let r=await pagesOf([{rows:[],next_after:null}]);
+ assert.equal(r.error,null);assert.deepEqual(r.data,[]);assert.deepEqual(r.afters,[null]);
+ r=await pagesOf([{rows:ids('a','b','c'),next_after:'c'},{rows:ids('d'),next_after:'d'},{rows:[],next_after:null}]);
+ assert.equal(r.error,null);assert.deepEqual(r.data.map(x=>x.id),['a','b','c','d']);assert.deepEqual(r.afters,[null,'c','d']);
+ const full=idPage('r',500);
+ r=await pagesOf([{rows:full,next_after:null}]);
+ assert.equal(r.error,null);assert.equal(r.data.length,500);
+ r=await pagesOf([{rows:full,next_after:lastId(full)},{rows:idPage('s',500),next_after:null}]);
+ assert.equal(r.error,null);assert.equal(r.data.length,1000);
+});
+
+test('readAllPages: 검사 우선순위 — 반복 커서 > id 순서 > 커서 불일치, id 누락 > 커서 불일치, 커서 키 없음 > id 역순',async()=>{
+ // ⑤ > ⑥·⑦: 둘째 페이지가 같은 커서 'b' + 첫 id 'a' ≤ after + 커서≠마지막 id
+ failWith(await pagesOf([{rows:ids('a','b'),next_after:'b'},{rows:ids('a'),next_after:'b'}]),'repeated page cursor','반복+순서+불일치');
+ // ⑥ > ⑦: 반복 아닌 커서 'z' + 첫 id 'a' ≤ after + 커서≠마지막 id
+ failWith(await pagesOf([{rows:ids('a','b'),next_after:'b'},{rows:ids('a'),next_after:'z'}]),'page id order','순서+불일치');
+ // ③ > ⑦: id 누락 + 커서 불일치
+ failWith(await pagesOf([{rows:[{id:'a'},{}],next_after:'z'}]),'invalid page','id 누락+불일치');
+ // ③ > ④: 501행 + 커서 키 없음
+ failWith(await pagesOf([{rows:idPage('r',501)}]),'invalid page','501행+커서 키 없음');
+ // ④ > ⑥: 커서 키 없음 + id 역순
+ failWith(await pagesOf([{rows:ids('b','a')}]),'invalid page cursor','커서 키 없음+역순');
+ // ① > 나머지: error 가 있으면 data 모양과 상관없이 그 error 그대로
+ const err={code:'PGRST301'};
+ const r=await readAllPages(async()=>({data:{rows:ids('b','a'),next_after:'z'},error:err}));
+ assert.deepEqual(r,{data:null,error:err});
+});
+
+test('readAllPages: fetchPage 예외(첫·둘째 페이지·AbortError)는 원래 예외로 거절, 부분 결과 없음',async()=>{
+ const boom=new Error('합성 조회 예외');
+ await assert.rejects(readAllPages(async()=>{throw boom;}),e=>e===boom);
+ let calls=0;
+ const second=readAllPages(async after=>{calls++;if(after===null)return {data:{rows:ids('a'),next_after:'a'},error:null};throw boom;});
+ await assert.rejects(second,e=>e===boom);assert.equal(calls,2);
+ const abort=new Error('합성 시간 초과');abort.name='AbortError';
+ calls=0;
+ await assert.rejects(readAllPages(async after=>{calls++;if(after===null)return {data:{rows:ids('a'),next_after:'a'},error:null};throw abort;}),e=>e===abort);
+ assert.equal(calls,2);
+ await assert.rejects(readAllPages(async()=>{throw abort;}),e=>e===abort);
 });
 
 // readExisting·readCandidates·readRun 결과를 테스트 안에서만 바꾼다.
@@ -579,6 +697,44 @@ test('deps 가 AbortError 를 던지면(readRun·readExisting·readCandidates) u
   const db=fakeDb();const err=abort();db.deps[name]=async()=>{throw err;};
   const out=await run(v2([tx(1,{metadata:strongMeta('apv-1')})]),db);
   assert.deepEqual(out,{kind:'v2failure',stage:'unexpected',err},name);assert.equal(commits(db),0,name);
+ }
+});
+
+// fakeDb 조회 결과를 shape(rows) 가 만든 페이지 목록으로 나눠 route 처럼 readAllPages 로 읽는다.
+// 페이지 목록 원소가 함수면 그 페이지에서 그 함수를 부른다(예외 던지기).
+const pagedRead=(db,name,shape)=>{const read=db.deps[name];db.deps[name]=async(...a)=>{const r=await read(...a);const list=shape(r.data);let i=0;return readAllPages(async()=>{const p=list[i++];return typeof p==='function'?p():{data:p,error:null};});};};
+const okPages=rows=>[{rows,next_after:lastId(rows)},{rows:[],next_after:null}];
+const mismatchPages=rows=>[{rows,next_after:'zzzz'},{rows:[],next_after:null}];
+const bigPages=rows=>[{rows:Array.from({length:501},(_,i)=>({...rows[0],id:'r'+String(i).padStart(4,'0')})),next_after:null}];
+const strongBody=()=>v2([tx(1,{metadata:strongMeta('apv-1')})]);
+const strongDb=()=>fakeDb([{...tx(1),metadata:strongMeta('apv-1')}]);
+
+test('handleIngest: readExisting 페이지 커서 불일치·501행 → status_lookup, readCandidates 는 duplicate_lookup, commit 0회',async()=>{
+ // 대조군: 정상 페이지(커서 = 마지막 행 id)로 나눠 읽으면 두 경로 모두 200·commit 1회
+ for(const name of ['readExisting','readCandidates']){
+  const db=strongDb();pagedRead(db,name,okPages);
+  const out=await run(strongBody(),db);
+  assert.equal(out.status,200,name+' '+JSON.stringify(out));assert.equal(commits(db),1,name);
+ }
+ for(const [name,stage] of [['readExisting','status_lookup'],['readCandidates','duplicate_lookup']]){
+  for(const [label,shape,msg] of [['커서 불일치',mismatchPages,'page cursor mismatch'],['501행',bigPages,'invalid page']]){
+   const db=strongDb();pagedRead(db,name,shape);
+   const out=await expectStage(strongBody(),db,stage,name+' '+label);
+   assert.equal(out.err.message,msg,name+' '+label);
+  }
+ }
+});
+
+test('handleIngest: readExisting·readCandidates 페이지 예외(첫·중간) → unexpected, err 원래 예외, commit 0회',async()=>{
+ for(const name of ['readExisting','readCandidates']){
+  for(const where of ['첫','중간']){
+   const err=new Error('합성 페이지 예외');if(where==='중간')err.name='AbortError';
+   const thrower=()=>{throw err;};
+   const db=strongDb();pagedRead(db,name,rows=>where==='첫'?[thrower]:[{rows,next_after:lastId(rows)},thrower]);
+   const out=await run(strongBody(),db);
+   assert.deepEqual(out,{kind:'v2failure',stage:'unexpected',err},name+' '+where);
+   assert.equal(out.err,err,name+' '+where);assert.equal(commits(db),0,name+' '+where);
+  }
  }
 });
 

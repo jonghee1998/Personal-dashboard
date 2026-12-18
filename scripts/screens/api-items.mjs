@@ -11,7 +11,7 @@ const ITEMS_REST = '/rest/v1/dashboard_items';
 const STATUS_FILTERS = id => [['id', `eq.${id}`], ['user_id', `eq.${FAKE_USER_ID}`], ['kind', 'in.(settlement,task)'], ['status', 'neq.archived']];
 
 /** 검사 목록(순서대로 실행). expect: 상태 코드, patches: rest PATCH 건수, filters: PATCH 쿼리에 있어야 할 조건,
- *  item: 응답 item.status, error: 응답 error, rows: 요청 뒤 메모리 행 상태 */
+ *  item: 응답 item.status(item.id 는 본문 id 와 같아야 함), error: 응답 error, rows: 요청 뒤 메모리 행 상태 */
 export function apiItemsCases() {
   return [
     {id: 'a', name: 'ⓐ 정산 c1 done → 200', method: 'PATCH', body: {action: 'status', id: ITEM_SETTLEMENT, status: 'done'},
@@ -45,6 +45,7 @@ export function judgeItemsCase(c, observed) {
     for (const [k, v] of c.filters) if (!params.some(q => q.getAll(k).includes(v))) errs.push(`쿼리 조건 ${k}=${v} 없음`);
   }
   if (c.item !== undefined && body?.item?.status !== c.item) errs.push(`item.status ${body?.item?.status} (기대 ${c.item})`);
+  if (c.item !== undefined && body?.item?.id !== c.body?.id) errs.push(`item.id ${body?.item?.id} (기대 ${c.body?.id})`);
   if (c.error !== undefined && body?.error !== c.error) errs.push(`error ${body?.error} (기대 ${c.error})`);
   if (c.deleted && body?.deleted !== true) errs.push('deleted:true 없음');
   for (const [id, want] of Object.entries(c.rows || {})) {

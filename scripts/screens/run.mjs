@@ -14,7 +14,7 @@ import {checkApiAuth, fakeAppEnv, startFakeSupabase, validSessionCookie} from '.
 import {checkApiLogs} from './api-log.mjs';
 import {checkApiIngest} from './api-ingest.mjs';
 import {checkApiItems} from './api-items.mjs';
-import {dashboardSnapshot, FIXTURE_DAY, FIXTURE_NEWS_CATEGORY, FIXTURE_NEWS_CATEGORY_B, FIXTURE_NOW, FIXTURE_PREVIOUS_DAY, FIXTURE_TEXT} from './dashboard-fixture.mjs';
+import {dashboardSnapshot, FIXTURE_DAY, FIXTURE_NEWS_CATEGORY, FIXTURE_NEWS_CATEGORY_B, FIXTURE_NOW, FIXTURE_PREVIOUS_DAY, FIXTURE_TEXT, taskBItem} from './dashboard-fixture.mjs';
 import {firstDomDifference} from './dom-skeleton.mjs';
 import {annotateCardCancellations} from '../../lib/card-cancel.ts';
 
@@ -418,7 +418,7 @@ async function openPreviousDayMemo(page) {
 }
 
 /** 합성할일B: 할 일 추가 성공 응답·두 번째 할 일 */
-const taskB = () => ({...fixtureItem(FIXTURE_TEXT.task), id: '00000000-0000-4000-8000-000000000910', title: TASK_B, kind: 'task', status: 'pending', due_date: null, event_date: null, metadata: {created_manually: true}});
+const taskB = taskBItem;
 const json = (status, body) => ({status, contentType: 'application/json', body: JSON.stringify(body)});
 /** 풀릴 때까지 기다리는 문 (지연 route 용) */
 function gate() { let open; const wait = new Promise(r => { open = r; }); return {wait, open}; }
