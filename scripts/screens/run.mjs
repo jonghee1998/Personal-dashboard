@@ -924,6 +924,140 @@ async function checkDataBoundaries(browser) {
     g.open();
   }
 
+  // ⑨ 조회·저장 순서 경합: 조회 중 쓰기가 시작·끝나면 그 응답은 버리고, 쓰기가 다 끝난 뒤 다시 조회한다.
+  //    GET 횟수는 dashboard route 안의 calls 로 세고, 목표값까지 최대 5초 폴링한다.
+  const waitCalls = async (get, n, ms = 5_000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { if (get() >= n) return get() === n; await sleep(50); }
+    return false;
+  };
+  const rowsOf = (page, title) => taskPanel(page).locator('.listitem', {hasText: title});
+  const doneNotice = page => page.getByText('DB 조회 완료');
+  const noNotice = async (page, when) => (await doneNotice(page).count()) ? [`${when}: 'DB 조회 완료' 알림이 나옴(버려야 할 응답이 반영됨)`] : [];
+  const archivedB = route => route.fulfill(json(200, (s => ({...s, items: [...s.items, {...taskB(), status: 'archived'}]}))(dashboardSnapshot())));
+  const okPost = (route, e) => route.fulfill(e.method === 'POST' ? json(201, {item: taskB()}) : json(500, {}));
+  /** 1번째 GET=first, 2번째=g2 뒤 second, 3번째 이후=g3 뒤 third (gate 가 없으면 바로) */
+  const staged = (counter, first, [g2, second], [g3, third]) => async route => {
+    const n = counter.inc();
+    if (n === 1) return first(route);
+    if (n === 2) { if (g2) await g2.wait; return second(route).catch(() => {}); }
+    if (g3) await g3.wait;
+    return third(route).catch(() => {});
+  };
+  const counter = () => { const c = {calls: 0, inc: () => ++c.calls}; return c; };
+
+  // ⑨-1 조회 중 할 일 추가 → 늦은 이전 응답이 새 할 일을 지우지 않음
+  {
+    const g2 = gate(), g3 = gate(), c = counter();
+    await boundary(browser, '경계 ⑨-1 조회 중 할 일 추가 → 늦은 이전 응답이 새 할 일을 지우지 않음', {dashboard: staged(c, okDashboard(), [g2, okDashboard()], [g3, okDashboard([taskB()])]), items: okPost}, async page => {
+      const open = await openDashboard(page);
+      if (open.length) return open;
+      await page.locator('button.refreshButton').click();
+      if (!await waitCalls(() => c.calls, 2)) return [`새로고침 GET 없음 (조회 ${c.calls}번)`];
+      await addTask(page);
+      const errs = [];
+      if (!await visible(rowsOf(page, TASK_B))) return [`추가한 '${TASK_B}' 가 안 보임`];
+      g2.open();
+      if (!await waitCalls(() => c.calls, 3)) errs.push(`재조회 GET 3번째가 없음 (조회 ${c.calls}번)`);
+      await sleep(300);
+      const during = await rowsOf(page, TASK_B).count();
+      if (during !== 1) errs.push(`재조회 응답 전 '${TASK_B}' ${during}줄 (기대 1줄, 이전 응답이 덮음)`);
+      errs.push(...await noNotice(page, '재조회 응답 전'));
+      g3.open();
+      await sleep(500);
+      const after = await rowsOf(page, TASK_B).count();
+      if (after !== 1) errs.push(`재조회 반영 뒤 '${TASK_B}' ${after}줄 (기대 1줄)`);
+      if (c.calls !== 3) errs.push(`GET ${c.calls}번 (기대 정확히 3번)`);
+      errs.push(...await noNotice(page, '재조회 반영 뒤'));
+      return errs;
+    });
+    g2.open(); g3.open();
+  }
+
+  // ⑨-2 조회 중 할 일 삭제 → 늦은 이전 응답이 삭제한 할 일을 되살리지 않음
+  {
+    const g2 = gate(), g3 = gate(), c = counter();
+    await boundary(browser, '경계 ⑨-2 조회 중 할 일 삭제 → 늦은 이전 응답이 삭제한 할 일을 되살리지 않음', {dashboard: staged(c, okDashboard([taskB()]), [g2, okDashboard([taskB()])], [g3, archivedB]), items: (route, e) => route.fulfill(e.method === 'DELETE' ? json(200, {deleted: true}) : json(500, {}))}, async (page, log) => {
+      const open = await openDashboard(page);
+      if (open.length) return open;
+      if (!await visible(deleteButton(page, TASK_B))) return [`두 번째 할 일 '${TASK_B}' 없음`];
+      await page.locator('button.refreshButton').click();
+      if (!await waitCalls(() => c.calls, 2)) return [`새로고침 GET 없음 (조회 ${c.calls}번)`];
+      await deleteButton(page, TASK_B).click();
+      try { await rowsOf(page, TASK_B).waitFor({state: 'detached', timeout: 5_000}); }
+      catch { return [`삭제한 '${TASK_B}' 가 남음`]; }
+      const errs = [];
+      g2.open();
+      if (!await waitCalls(() => c.calls, 3)) errs.push(`재조회 GET 3번째가 없음 (조회 ${c.calls}번)`);
+      await sleep(300);
+      if (await rowsOf(page, TASK_B).count()) errs.push(`재조회 응답 전 '${TASK_B}' 가 되살아남(이전 응답이 덮음)`);
+      errs.push(...await noNotice(page, '재조회 응답 전'));
+      g3.open();
+      await sleep(500);
+      if (await rowsOf(page, TASK_B).count()) errs.push(`재조회 반영 뒤 '${TASK_B}' 가 보임`);
+      if (c.calls !== 3) errs.push(`GET ${c.calls}번 (기대 정확히 3번)`);
+      const del = log.filter(x => x.method === 'DELETE');
+      if (del.length !== 1 || !same(del[0].body, {id: taskB().id})) errs.push(`DELETE 본문 ${JSON.stringify(del.map(x => x.body))}`);
+      return errs;
+    });
+    g2.open(); g3.open();
+  }
+
+  // ⑨-3 저장 진행 중 이전 GET 도착 → 저장이 끝난 뒤 재조회 정확히 1회
+  {
+    const gw = gate(), c = counter();
+    await boundary(browser, '경계 ⑨-3 저장 진행 중 이전 GET 도착 → 저장이 끝난 뒤 재조회 정확히 1회', {dashboard: staged(c, okDashboard(), [null, okDashboard()], [null, okDashboard([taskB()])]), items: async (route, e) => { await gw.wait; await okPost(route, e).catch(() => {}); }}, async (page, log) => {
+      const open = await openDashboard(page);
+      if (open.length) return open;
+      await addTask(page);
+      if (!await waitCalls(() => log.filter(x => x.method === 'POST').length, 1)) return ['POST 요청이 안 감'];
+      await page.locator('button.refreshButton').click();
+      const errs = [];
+      if (!await waitCalls(() => c.calls, 2)) return [`새로고침 GET 없음 (조회 ${c.calls}번)`];
+      await sleep(300);
+      if (c.calls !== 2) errs.push(`쓰기 완료 전 GET ${c.calls}번 (기대 2번, 재조회 0회)`);
+      errs.push(...await noNotice(page, '쓰기 완료 전'));
+      gw.open();
+      if (!await visible(rowsOf(page, TASK_B))) errs.push(`저장 뒤 '${TASK_B}' 안 보임`);
+      if (!await waitCalls(() => c.calls, 3)) errs.push(`쓰기 완료 뒤 재조회 없음 (조회 ${c.calls}번)`);
+      await sleep(500);
+      if (c.calls !== 3) errs.push(`GET ${c.calls}번 (기대 정확히 3번, 재조회 1회)`);
+      const rows = await rowsOf(page, TASK_B).count();
+      if (rows !== 1) errs.push(`'${TASK_B}' ${rows}줄 (기대 1줄)`);
+      errs.push(...await noNotice(page, '재조회 반영 뒤'));
+      return errs;
+    });
+    gw.open();
+  }
+
+  // ⑨-4 저장 실패 뒤 재조회가 성공해도 오류 안내·복원 상태 유지
+  {
+    const g2 = gate(), c = counter();
+    await boundary(browser, '경계 ⑨-4 저장 실패 뒤 재조회가 성공해도 오류 안내·복원 상태 유지', {dashboard: staged(c, okDashboard(), [g2, okDashboard()], [null, okDashboard()]), items: (route, e) => route.fulfill(e.method === 'PATCH' ? json(500, {error: '합성 오류'}) : json(500, {}))}, async (page, log) => {
+      const open = await openDashboard(page);
+      if (open.length) return open;
+      await page.locator('button.refreshButton').click();
+      if (!await waitCalls(() => c.calls, 2)) return [`새로고침 GET 없음 (조회 ${c.calls}번)`];
+      const check = taskPanel(page).locator(`button.check[aria-label^="${FIXTURE_TEXT.task} "]`);
+      await check.click();
+      const failed = () => errorBox(page).filter({hasText: '상태 저장에 실패했습니다'});
+      const checked = async () => (await check.getAttribute('class')).split(' ').includes('checked');
+      if (!await visible(failed())) return ["'상태 저장에 실패했습니다' 안 보임"];
+      try { await page.waitForFunction(label => !document.querySelector(`.taskPanel button.check[aria-label^="${label} "]`)?.classList.contains('checked'), FIXTURE_TEXT.task, {timeout: 5_000}); }
+      catch { return ['체크가 되돌아가지 않음']; }
+      const errs = [];
+      g2.open();
+      if (!await waitCalls(() => c.calls, 3)) errs.push(`재조회 GET 3번째가 없음 (조회 ${c.calls}번)`);
+      await sleep(500);
+      if (!await failed().isVisible()) errs.push("재조회 성공 뒤 '상태 저장에 실패했습니다' 가 사라짐");
+      if (await checked()) errs.push('재조회 뒤 체크가 checked 로 돌아옴');
+      const patch = log.filter(x => x.method === 'PATCH');
+      if (patch.length !== 1) errs.push(`PATCH ${patch.length}건 (기대 1건)`);
+      return errs;
+    });
+    g2.open();
+  }
+
   // ⑦ 거래 메모 PATCH: 본문 {action:'memo', id, memo}, 200 + {item} → 편집창 닫힘·메모 표시 / 500 → 초안 유지·오류
   const merchant = fixtureItem(FIXTURE_TEXT.merchant);
   const memoRequest = {action: 'memo', id: merchant.id, memo: MEMO_A};
