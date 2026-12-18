@@ -147,3 +147,64 @@ test('화면 경로: /api/dashboard 가 문자 합치기 뒤에 취소 묶기를
   assert.match(src,/cancelNote\((x|item)\)/,file);
  }
 });
+
+test('가맹점 비교: 앞 세 글자만 같은 다른 가맹점은 묶지 않음, 포함·표기 차이는 유지',()=>{
+ assert.ok(sameMerchant('(주)합성가맹점C','합성가맹점C'));
+ assert.ok(sameMerchant('합성가맹점C(주)','㈜ 합성가맹점C'));
+ assert.ok(sameMerchant('주식회사 합성가맹점C','합성가맹점C 강남점'));
+ assert.ok(sameMerchant('합성가맹점C','합성가맹점'));
+ assert.equal(sameMerchant('합성가맹점C','합성가맹점D'),false);
+ assert.equal(sameMerchant('합성가게A','합성가게B'),false);
+ assert.equal(sameMerchant('합성가맹점C','다른상점D'),false);
+ assert.equal(sameMerchant('',''),false);
+ assert.equal(sameMerchant(null,null),false);
+ assert.equal(sameMerchant(123,123),false);
+});
+
+test('다른 가맹점의 승인·취소는 묶이지 않고 합계가 그대로',()=>{
+ const out=annotateCardCancellations([approval('9,000','12/15 12:00','합성가맹점C'),cancel('9,000','12/18 19:13','합성가맹점D')]);
+ assert.equal(out[0].metadata.cancel_link,undefined);
+ assert.equal(out[1].metadata.cancel_link,undefined);
+ assert.equal(spendAmount(out[0]),9000);
+ assert.equal(spendAmount(out[1]),-9000);
+});
+
+test('받은 cancel_link 는 묶이지 않으면 지우고 입력은 바꾸지 않음',()=>{
+ const a=approval('9,000','12/15 12:00');
+ const bad={...a,metadata:{...a.metadata,cancel_link:{status:'matched',original_date:1}}};
+ const out=annotateCardCancellations([bad]);
+ assert.equal('cancel_link' in out[0].metadata,false);
+ assert.equal(out[0].metadata.source_system,a.metadata.source_system);
+ assert.equal(spendAmount(out[0]),9000);
+ assert.equal(typeof cancelNote(bad),'string');
+ assert.deepEqual(bad.metadata.cancel_link,{status:'matched',original_date:1});
+ const fake={...a,metadata:{...a.metadata,cancel_link:{status:'full',cancelled:9000}}};
+ const out2=annotateCardCancellations([fake]);
+ assert.equal('cancel_link' in out2[0].metadata,false);
+ assert.equal(spendAmount(out2[0]),9000);
+ assert.deepEqual(fake.metadata.cancel_link,{status:'full',cancelled:9000});
+});
+
+test('받은 cancel_link 를 지워도 같은 목록의 진짜 쌍은 묶임',()=>{
+ const a=approval('9,000','12/15 12:00');
+ const s=approval('7,000','12/16 12:00','합성가게A');
+ const stray={...s,metadata:{...s.metadata,cancel_link:{status:'full',cancelled:7000}}};
+ const out=annotateCardCancellations([stray,a,cancel('9,000','12/18 19:13')]);
+ assert.equal('cancel_link' in out[0].metadata,false);
+ assert.deepEqual(out[1].metadata.cancel_link,{status:'full',cancelled:9000});
+ assert.deepEqual(out[2].metadata.cancel_link,{status:'matched',original_date:'2026-12-15'});
+});
+
+test('잘못된 cancel_link 값은 무시: spendAmount 는 원래 금액, cancelNote 는 예외 없음',()=>{
+ const a=approval('9,000','12/15 12:00');
+ const bads=[{status:'matched',original_date:1},{status:'matched',original_date:'2026-12'},{status:'full',cancelled:'9000'},
+  {status:'partial',cancelled:NaN},{status:'partial',cancelled:Infinity},{status:'partial',cancelled:-1},{status:'full',cancelled:0},{status:'x'},[],'x'];
+ for(const link of bads){
+  const x={...a,metadata:{...a.metadata,cancel_link:link}};
+  assert.equal(spendAmount(x),9000,JSON.stringify(link));
+  assert.equal(typeof cancelNote(x),'string');
+ }
+ const m={...a,amount:-9000,metadata:{...a.metadata,cancel_link:{status:'matched',original_date:null}}};
+ assert.equal(spendAmount(m),0);
+ assert.equal(cancelNote(m),' · 결제 취소, 합계 제외');
+});
