@@ -39,7 +39,7 @@ export function fakeExistingPage(args) {
   const ids = Array.isArray(args?.p_external_ids) ? args.p_external_ids : [];
   const rows = ids.filter(id => typeof id === 'string' && id.startsWith(PAGED_EXTERNAL_PREFIX))
     .map(id => ({id: fakeUuid(Number(id.slice(PAGED_EXTERNAL_PREFIX.length)) || 0), user_id: FAKE_USER_ID, kind: 'transaction', external_id: id,
-      title: '합성가맹점A', currency: 'KRW', status: 'active', metadata: {}, created_at: PAGED_UPDATED_AT, updated_at: PAGED_UPDATED_AT}))
+      title: '합성가맹점A', description: null, amount: null, category: null, source: null, event_date: null, due_date: null, url: null, currency: 'KRW', status: 'active', metadata: {}, created_at: PAGED_UPDATED_AT, updated_at: PAGED_UPDATED_AT}))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .filter(r => args?.p_after == null || r.id > args.p_after);
   const page = rows.slice(0, FAKE_PAGE_ROWS);
