@@ -5,7 +5,7 @@ import {parseSamsungCardSms,cardSmsIngestBody} from '../lib/card-sms.ts';
 import {parseIngestV2} from '../lib/ingest-v2.ts';
 import {mergeCardSmsTransactions} from '../lib/card-sms-merge.ts';
 import {annotateCardCancellations,cancelNote,merchantKey,sameMerchant,spendAmount} from '../lib/card-cancel.ts';
-import {categoryGroups,cycleSummary,dayRows,dayTotals,installmentDayAmount} from '../lib/finance-view.ts';
+import {categoryGroups,cycleSummary,dayRows,dayTotals,installmentDayAmount,memoSearch} from '../lib/finance-view.ts';
 
 // 모든 값은 가짜다(카드 끝자리 0000, 이름 친*A, 합성가맹점, 1만원 미만 금액).
 // 취소 문자 형식은 사용자가 받은 실제 삼성카드 취소 문자(2026-12-18 확인)와 같다:
@@ -207,4 +207,116 @@ test('잘못된 cancel_link 값은 무시: spendAmount 는 원래 금액, cancel
  const m={...a,amount:-9000,metadata:{...a.metadata,cancel_link:{status:'matched',original_date:null}}};
  assert.equal(spendAmount(m),0);
  assert.equal(cancelNote(m),' · 결제 취소, 합계 제외');
+});
+
+// ── 동점 규칙: 입력 순서(A→B, B→A)와 상관없이 같은 짝·합계 ──
+const noId=x=>{const y={...x};delete y.id;return y;};
+const withMemo=(x,memo)=>({...x,metadata:{...x.metadata,memo}});
+const byId=(out,id)=>out.find(x=>x.id===id);
+
+test('원결제 후보 동점: 시각이 같으면 id 순(금액보다 먼저) — 두 순서 모두 O1 에 부분 취소',()=>{
+ const o1={...approval('12,000','12/15 12:00'),id:'O1'};
+ const o2={...approval('9,000','12/15 12:00'),id:'O2'};
+ const c={...cancel('3,000','12/16 10:00'),id:'X1'};
+ for(const items of [[o1,o2,c],[o2,o1,c]]){
+  const out=annotateCardCancellations(items);
+  assert.deepEqual(byId(out,'O1').metadata.cancel_link,{status:'partial',cancelled:3000});
+  assert.equal(byId(out,'O2').metadata.cancel_link,undefined);
+  assert.equal(spendAmount(byId(out,'O1')),9000);
+  assert.equal(spendAmount(byId(out,'O2')),9000);
+  assert.deepEqual(byId(out,'X1').metadata.cancel_link,{status:'matched',original_date:'2026-12-15'});
+ }
+});
+
+test('취소 동점: 시각이 같으면 id 순 — 두 순서 모두 C1(5,000) 이 묶이고 C2(6,000) 는 음수 그대로',()=>{
+ const a={...approval('9,000','12/15 12:00'),id:'A1'};
+ const c1={...cancel('5,000','12/18 19:13'),id:'C1'};
+ const c2={...cancel('6,000','12/18 19:13'),id:'C2'};
+ for(const items of [[a,c1,c2],[a,c2,c1]]){
+  const out=annotateCardCancellations(items);
+  assert.equal(byId(out,'C1').metadata.cancel_link.status,'matched');
+  assert.equal(byId(out,'C2').metadata.cancel_link,undefined);
+  assert.equal(spendAmount(byId(out,'C2')),-6000);
+  assert.deepEqual(byId(out,'A1').metadata.cancel_link,{status:'partial',cancelled:5000});
+ }
+});
+
+test('취소 동점(id 없음): 금액 오름차순으로 더 큰 취소(6,000) 먼저 — 두 순서 같음, 예외 없음',()=>{
+ const a={...approval('9,000','12/15 12:00'),id:'A1'};
+ const c5=noId(cancel('5,000','12/18 19:13'));
+ const c6=noId(cancel('6,000','12/18 19:13'));
+ assert.equal('id' in c5,false);assert.equal('id' in c6,false);
+ for(const items of [[a,c5,c6],[a,c6,c5]]){
+  const out=annotateCardCancellations(items);
+  const o5=out.find(x=>x.amount===-5000),o6=out.find(x=>x.amount===-6000);
+  assert.equal(o6.metadata.cancel_link.status,'matched');
+  assert.equal(o5.metadata.cancel_link,undefined);
+  assert.deepEqual(byId(out,'A1').metadata.cancel_link,{status:'partial',cancelled:6000});
+ }
+});
+
+test('원결제 동점(id 없음): 금액 오름차순 — 두 순서 모두 9,000원 결제에 부분 취소',()=>{
+ const big=noId(approval('12,000','12/15 12:00'));
+ const small=noId(approval('9,000','12/15 12:00'));
+ const c=noId(cancel('3,000','12/16 10:00'));
+ for(const items of [[big,small,c],[small,big,c]]){
+  const out=annotateCardCancellations(items);
+  assert.deepEqual(out.find(x=>x.amount===9000).metadata.cancel_link,{status:'partial',cancelled:3000});
+  assert.equal(out.find(x=>x.amount===12000).metadata.cancel_link,undefined);
+ }
+});
+
+test('원결제 동점(메모만 다름): 메모 순 — 두 순서 모두 메모X 결제에 묶이고 메모 검색 합계도 같다',()=>{
+ const x=withMemo(noId(approval('9,000','12/15 12:00')),'메모X');
+ const y=withMemo(noId(approval('9,000','12/15 12:00')),'메모Y');
+ const c=noId(cancel('3,000','12/16 10:00'));
+ for(const items of [[x,y,c],[y,x,c]]){
+  const out=annotateCardCancellations(items);
+  const ox=out.find(r=>r.metadata.memo==='메모X'),oy=out.find(r=>r.metadata.memo==='메모Y');
+  assert.deepEqual(ox.metadata.cancel_link,{status:'partial',cancelled:3000});
+  assert.equal(oy.metadata.cancel_link,undefined);
+  assert.equal(memoSearch(out,'메모X').total,6000);
+  assert.equal(memoSearch(out,'메모Y').total,9000);
+ }
+});
+
+test('원결제 동점(카테고리만 다름): 카테고리 순 — 두 순서 모두 쇼핑 결제에 묶이고 카테고리 합계도 같다',()=>{
+ assert.equal('쇼핑'<'식비',true);
+ const food={...noId(approval('9,000','12/15 12:00')),category:'식비'};
+ const shop={...noId(approval('9,000','12/15 12:00')),category:'쇼핑'};
+ const c={...noId(cancel('3,000','12/16 10:00')),category:'기타'};
+ for(const items of [[food,shop,c],[shop,food,c]]){
+  const out=annotateCardCancellations(items);
+  assert.deepEqual(out.find(r=>r.category==='쇼핑').metadata.cancel_link,{status:'partial',cancelled:3000});
+  assert.equal(out.find(r=>r.category==='식비').metadata.cancel_link,undefined);
+  const groups=new Map(categoryGroups(out));
+  assert.equal(groups.get('쇼핑').total,6000);
+  assert.equal(groups.get('식비').total,9000);
+  assert.equal(groups.get('기타').total,0);
+ }
+});
+
+test('취소 동점(메모만 다름): 메모 순 — 두 순서 모두 취소X 가 묶이고 메모 검색 합계도 같다',()=>{
+ const a=noId(approval('9,000','12/15 12:00'));
+ const x=withMemo(noId(cancel('5,000','12/18 19:13')),'취소X');
+ const y=withMemo(noId(cancel('5,000','12/18 19:13')),'취소Y');
+ for(const items of [[a,x,y],[a,y,x]]){
+  const out=annotateCardCancellations(items);
+  const ox=out.find(r=>r.metadata.memo==='취소X'),oy=out.find(r=>r.metadata.memo==='취소Y');
+  assert.equal(ox.metadata.cancel_link.status,'matched');
+  assert.equal(oy.metadata.cancel_link,undefined);
+  assert.deepEqual(out.find(r=>r.amount===9000).metadata.cancel_link,{status:'partial',cancelled:5000});
+  assert.equal(memoSearch(out,'취소X').total,0);
+  assert.equal(memoSearch(out,'취소Y').total,-5000);
+ }
+});
+
+test('id 가 없는 결제·취소 한 쌍도 예외 없이 전체 취소로 묶인다',()=>{
+ const a=noId(approval('9,000','12/15 12:00'));
+ const c=noId(cancel('9,000','12/18 19:13'));
+ for(const items of [[a,c],[c,a]]){
+  const out=annotateCardCancellations(items);
+  assert.deepEqual(out.find(r=>r.amount===9000).metadata.cancel_link,{status:'full',cancelled:9000});
+  assert.deepEqual(out.find(r=>r.amount===-9000).metadata.cancel_link,{status:'matched',original_date:'2026-12-15'});
+ }
 });

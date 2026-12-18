@@ -1,7 +1,8 @@
 // 카드 문자(samsungcard_sms) 거래와 피클AI 거래(samsungcard)가 같은 결제를 두 번 세지 않게 화면용 목록을 만든다.
 // 문자 거래는 피클AI 가 아직 가져오지 않은 최근 결제를 채우는 임시 기록이다. DB 행은 바꾸지 않고 /api/dashboard 응답에서만 거른다.
 // 규칙(docs/INGEST_V2.md ⑫):
-//  1) 피클AI(samsungcard 승인 거래만) 거래와 날짜·금액이 같으면 1:1 로 짝지어 문자 거래를 숨긴다(승인 시각이 가까운 것, 그다음 같은 가맹점(card-cancel.ts sameMerchant) 먼저, 동점이면 id 순).
+//  1) 피클AI(samsungcard 승인 거래만) 거래와 날짜·금액이 같으면 1:1 로 짝지어 문자 거래를 숨긴다.
+//     모든 후보 쌍을 점수(시각 차이, 같은 가맹점(card-cancel.ts sameMerchant)) 순으로 1:1 배정, 동점은 문자 승인 시각·문자 as_of·문자 id·원장 id·원장 시각·제목·메모·행 내용 순(입력 순서와 상관없음).
 //  2) 짝이 없어도 승인 시각이 피클AI 거래의 마지막 원본 시각(as_of) 이전이면 숨긴다 — 그 시점까지는 피클AI 장부가 기준이다.
 //  3) 숨긴 문자 거래에 메모가 있고 짝지은 피클AI 거래에 메모가 없으면 화면에서 그 메모를 보여 준다.
 //  4) 피클AI 명세서 줄(청구 기준, card-bill.ts)은 승인이 아니므로 짝짓기·as_of 기준에 쓰지 않는다.
@@ -9,7 +10,7 @@
 import {CARD_SMS_SOURCE} from './card-sms.ts';
 import {isStatementLine} from './card-bill.ts';
 import {paymentTime} from './transaction-time.ts';
-import {sameMerchant} from './card-cancel.ts';
+import {sameMerchant,rowKey} from './card-cancel.ts';
 
 type Tx={id?:string|number|null;kind:string;title?:string|null;amount?:number|null;event_date?:string|null;metadata?:Record<string,unknown>|null};
 const LEDGER_SOURCE='samsungcard';
@@ -20,6 +21,8 @@ const isLedgerStatementLine=(x:Tx)=>isStatementLine({title:x.title??'',amount:x.
 const day=(x:Tx)=>typeof x.event_date==='string'?x.event_date.slice(0,10):null;
 const minutes=(hhmm:string|null)=>hhmm?Number(hhmm.slice(0,2))*60+Number(hhmm.slice(3,5)):null;
 const idKey=(x:Tx)=>x.id===undefined||x.id===null?'':String(x.id);
+const text=(v:unknown)=>v===undefined||v===null?'':String(v);
+const memoText=(x:Tx)=>typeof meta(x).memo==='string'?String(meta(x).memo):'';
 
 /** 피클AI 카드 거래의 마지막 원본 시각(ms). 없으면 null. */
 export function ledgerCutoff(items:readonly Tx[]):number|null{
@@ -37,32 +40,44 @@ export function mergeCardSmsTransactions<T extends Tx>(items:readonly T[]):T[]{
  if(!sms.length)return [...items];
  const ledger=items.filter(x=>x.kind==='transaction'&&meta(x).source_system===LEDGER_SOURCE&&!isLedgerStatementLine(x));
  const cutoff=ledgerCutoff(items);
- const used=new Set<T>();
+ const usedSms=new Set<T>();
+ const usedLedger=new Set<T>();
  const hidden=new Set<T>();
  const memoFor=new Map<T,string>();
- // 오래된 문자부터 짝짓는다(결과가 입력 순서에 덜 흔들리게).
- const ordered=[...sms].sort((a,b)=>String(meta(a).approved_at??'').localeCompare(String(meta(b).approved_at??'')));
- for(const s of ordered){
+ // 모든 후보 쌍(같은 날·같은 금액)을 만들고 점수·동점 키 순으로 정렬해 앞에서부터 1:1 로 확정한다(입력 순서와 상관없음).
+ type Pair={s:T;l:T;score:number;keys:string[]};
+ const pairs:Pair[]=[];
+ for(const s of sms){
   const d=day(s);
+  if(d===null)continue;
   const sTime=minutes(paymentTime(s));
-  const candidates=ledger.filter(l=>!used.has(l)&&d!==null&&day(l)===d&&typeof l.amount==='number'&&l.amount===s.amount);
-  const score=(l:T)=>{
-   const lTime=minutes(paymentTime(l));
+  for(const l of ledger){
+   if(day(l)!==d||typeof l.amount!=='number'||l.amount!==s.amount)continue;
+   const lPay=paymentTime(l);
+   const lTime=minutes(lPay);
    const gap=sTime!==null&&lTime!==null?Math.abs(sTime-lTime):720;
-   return gap*2+(sameMerchant(s.title,l.title)?0:1);
-  };
-  const match=candidates.sort((a,b)=>{
-   const diff=score(a)-score(b);
-   if(diff!==0)return diff;
-   const ia=idKey(a),ib=idKey(b);
-   return ia<ib?-1:ia>ib?1:0;
-  })[0];
-  if(match){
-   used.add(match);hidden.add(s);
-   const smsMemo=meta(s).memo;
-   if(typeof smsMemo==='string'&&smsMemo.trim()&&!(typeof meta(match).memo==='string'&&String(meta(match).memo).trim()))memoFor.set(match,smsMemo);
-   continue;
+   pairs.push({s,l,score:gap*2+(sameMerchant(s.title,l.title)?0:1),keys:[
+    text(meta(s).approved_at),text(meta(s).as_of),idKey(s),idKey(l),lPay??'',
+    text(s.title),text(l.title),memoText(s),memoText(l),rowKey(s),rowKey(l)
+   ]});
   }
+ }
+ pairs.sort((a,b)=>{
+  if(a.score!==b.score)return a.score-b.score;
+  for(let i=0;i<a.keys.length;i++){
+   if(a.keys[i]<b.keys[i])return -1;
+   if(a.keys[i]>b.keys[i])return 1;
+  }
+  return 0;
+ });
+ for(const {s,l} of pairs){
+  if(usedSms.has(s)||usedLedger.has(l))continue;
+  usedSms.add(s);usedLedger.add(l);hidden.add(s);
+  const smsMemo=meta(s).memo;
+  if(typeof smsMemo==='string'&&smsMemo.trim()&&!(typeof meta(l).memo==='string'&&String(meta(l).memo).trim()))memoFor.set(l,smsMemo);
+ }
+ for(const s of sms){
+  if(usedSms.has(s))continue;
   const at=Date.parse(String(meta(s).approved_at??meta(s).as_of??''));
   if(cutoff!==null&&Number.isFinite(at)&&at<=cutoff)hidden.add(s);
  }
