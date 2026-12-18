@@ -87,10 +87,16 @@ test('createTask: 선택 필드별 규칙', async () => {
   assert.equal((await run(taskRow({amount: 1500.5}))).amount, 1500.5);
 });
 
-test('archiveTask: {deleted:true} → 완료, 그 외·실패는 throw', async () => {
+test('archiveTask: 실패 본문·HTTP 오류+정상 본문 모두 throw, fetch 1회', async () => {
   assert.equal(await archiveTask(okFetch({deleted: true}), ID), undefined);
   for (const [n, f] of Object.entries(FAIL_FETCHES)) await expectThrow(() => archiveTask(f, ID)).catch(e => { throw new Error(`${n}: ${e.message}`); });
-  for (const b of [{}, {deleted: 'true'}, {deleted: false}, null, [], {item: null}]) await expectThrow(() => archiveTask(okFetch(b), ID));
+  for (const [n, b] of Object.entries(BAD_BODIES)) await expectThrow(() => archiveTask(okFetch(b), ID)).catch(e => { throw new Error(`${n}: ${e.message}`); });
+  for (const b of [{deleted: 'true'}, {deleted: false}, {deleted: 1}, {item: null}]) await expectThrow(() => archiveTask(okFetch(b), ID));
+  for (const status of [400, 404, 500]) {
+    const f = statusFetch(status, {deleted: true});
+    await expectThrow(() => archiveTask(f, ID));
+    assert.equal(f.calls.length, 1, `HTTP ${status}`);
+  }
 });
 
 test('saveMemo: 불일치 → throw, 정상 → metadata', async () => {
@@ -116,7 +122,39 @@ test('요청 모양: 메서드·URL·본문·fetch 1회', async () => {
   f = okFetch({item: taskRow()}); await createTask(f, '합성할일A'); check(f, 'POST', {title: '합성할일A'});
   f = okFetch({deleted: true}); await archiveTask(f, ID); check(f, 'DELETE', {id: ID});
   f = okFetch({item: txRow()}); await saveMemo(f, ID, '합성메모'); check(f, 'PATCH', {action: 'memo', id: ID, memo: '합성메모'});
-  // 실패해도 재시도하지 않는다
-  f = statusFetch(500); await assert.rejects(() => saveStatus(f, ID, 'done')); assert.equal(f.calls.length, 1);
-  f = statusFetch(500); await assert.rejects(() => createTask(f, '합성할일A')); assert.equal(f.calls.length, 1);
+});
+
+// 네 함수와 각자의 '정상 본문'. 정상 본문이어도 HTTP 오류면 거절되어야 res.ok 검사가 단독으로 검증된다.
+const CALLS = {
+  saveStatus: [f => saveStatus(f, ID, 'done'), {item: taskRow({status: 'done'})}],
+  createTask: [f => createTask(f, '합성할일A'), {item: taskRow()}],
+  archiveTask: [f => archiveTask(f, ID), {deleted: true}],
+  saveMemo: [f => saveMemo(f, ID, '합성메모'), {item: txRow()}],
+};
+
+test('HTTP 오류 + 정상 본문: 네 함수 모두 throw, fetch 1회', async () => {
+  for (const [name, [run, valid]] of Object.entries(CALLS)) {
+    await run(okFetch(valid)); // 같은 본문이 200 이면 통과(대조)
+    for (const status of [400, 404, 500]) {
+      const f = statusFetch(status, valid);
+      await expectThrow(() => run(f)).catch(e => { throw new Error(`${name} ${status}: ${e.message}`); });
+      assert.equal(f.calls.length, 1, `${name} ${status}`);
+    }
+  }
+});
+
+test('실패 시 재시도 없음: 네 함수 모두 모든 실패 환경에서 fetch 1회', async () => {
+  const counted = inner => { const calls = []; const f = async (...a) => { calls.push(a); return inner(...a); }; f.calls = calls; return f; };
+  for (const [name, [run, valid]] of Object.entries(CALLS)) {
+    const envs = {
+      거절: rejectFetch(new Error('network')), AbortError: rejectFetch(abortErr()), 'JSON 예외': badJsonFetch,
+      400: statusFetch(400, valid), 404: statusFetch(404, valid), 500: statusFetch(500, valid),
+      '본문 {}': okFetch({}), '본문 null': okFetch(null),
+    };
+    for (const [en, inner] of Object.entries(envs)) {
+      const f = counted(inner);
+      await expectThrow(() => run(f));
+      assert.equal(f.calls.length, 1, `${name} ${en}`);
+    }
+  }
 });

@@ -18,6 +18,8 @@ const rejectFetch = err => async () => { throw err; };
 const abortErr = () => Object.assign(new Error('aborted'), {name: 'AbortError'});
 const badJson = async () => ({ok: true, status: 200, json: async () => { throw new SyntaxError('bad'); }});
 
+// 정상 모양 본문을 담은 HTTP 오류 응답: res.ok 검사만으로 거절되어야 한다.
+const errFetch = (status, body) => async () => ({ok: false, status, json: async () => body});
 // 실패 경우: [이름, fetchFn]. 본문 불일치는 함수마다 따로 붙인다.
 const commonFails = [
   ['fetch 거절', rejectFetch(new Error('network'))],
@@ -25,6 +27,7 @@ const commonFails = [
   ['res.ok false(500)', resFetch(false, 500)],
   ['JSON SyntaxError', badJson],
 ];
+const httpFails = body => [400, 404, 500].map(s => [`HTTP ${s} + 정상 본문`, errFetch(s, body)]);
 
 const store = initial => {
   let items = initial;
@@ -160,6 +163,37 @@ test('runSaveMemo: 실패 경우 reject·applyMetadata 0회', async () => {
     await assert.rejects(() => runSaveMemo({fetchFn: f, applyMetadata: (id, m) => applied.push([id, m]), setError: e => errors.push(e)}, {id: A}, '합성메모'), {message: '메모 저장 실패'}, name);
     assert.equal(applied.length, 0, name);
     assert.deepEqual(errors, ['거래 메모를 저장하지 못했습니다. 다시 시도해 주세요.'], name);
+  }
+});
+
+// ---- HTTP 오류 + 정상 본문 ----
+test('runChangeStatus: HTTP 500 + 정상 본문도 실패 처리', async () => {
+  for (const [name, f] of httpFails({item: taskRow({status: 'done'})})) {
+    const e = changeEnv([taskRow()], f);
+    await runChangeStatus(e.d, e.s.get()[0], 'done');
+    assert.equal(statusOf(e.s.get(), A), 'pending', name);
+    assert.deepEqual(e.errors, [MSG], name);
+    assert.equal(e.inFlight.size, 0, name);
+    assert.deepEqual(e.busy.at(-1), [], name);
+  }
+});
+
+test('runAddTask/runRemoveTask/runSaveMemo: HTTP 500 + 정상 본문도 실패 처리', async () => {
+  for (const [name, f] of httpFails({item: taskRow()})) {
+    const appended = [], busy = [], errors = [], inFlight = {current: false};
+    const ok = await runAddTask({fetchFn: f, inFlight, setBusy: b => busy.push(b), append: r => appended.push(r), setError: e => errors.push(e)}, '합성할일A');
+    assert.equal(ok, false, name); assert.equal(appended.length, 0, name);
+    assert.equal(inFlight.current, false, name); assert.equal(busy.at(-1), false, name);
+  }
+  for (const [name, f] of httpFails({deleted: true})) {
+    const archived = [], removing = [], inFlight = {current: false};
+    await runRemoveTask({fetchFn: f, inFlight, setRemoving: v => removing.push(v), archive: id => archived.push(id), setError() {}}, {id: A});
+    assert.equal(archived.length, 0, name); assert.equal(inFlight.current, false, name); assert.equal(removing.at(-1), null, name);
+  }
+  for (const [name, f] of httpFails({item: txRow()})) {
+    const applied = [];
+    await assert.rejects(() => runSaveMemo({fetchFn: f, applyMetadata: (id, m) => applied.push([id, m]), setError() {}}, {id: A}, '합성메모'), {message: '메모 저장 실패'}, name);
+    assert.equal(applied.length, 0, name);
   }
 });
 
