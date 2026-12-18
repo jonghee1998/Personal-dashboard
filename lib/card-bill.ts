@@ -7,6 +7,7 @@
 import {billingCycle, installmentInfo, koreanDate} from './billing-cycle.ts';
 
 export type BillTx = {
+  id?: string | number | null;
   title: string;
   amount: number | null;
   event_date: string | null;
@@ -244,16 +245,31 @@ export function estimateBill<T extends BillTx>(
     }
   }
   // 정기결제 예상은 같은 결제월에 이름 앞 두 글자가 같고 금액이 10% 안인 새 결제가 들어오면 그 결제로 대신한다.
-  const used = new Set<ApprovalShare<T>>();
-  const kept = planned.filter(line => {
-    if (line.kind !== 'recurring') return true;
+  // 여러 줄이 겹치면 금액이 가장 가까운 것끼리 1:1, 입력 순서와 상관없음
+  // (차이 → 줄 title → 줄 금액 → 새 결제 id → 새 결제 금액 순. 어느 새 결제를 쓰는지는 합계에 영향이 없다).
+  const pairs: {line: PlannedLine; index: number; diff: number; id: string; amount: number}[] = [];
+  for (const line of planned) {
+    if (line.kind !== 'recurring') continue;
     const name = squash(line.title).slice(0, 2);
-    const match = fresh.find(share => !used.has(share) && share.amount !== null && name.length === 2
-      && squash(share.tx.title).slice(0, 2) === name
-      && Math.abs(share.amount - line.amount) <= Math.abs(line.amount) * RECURRING_TOLERANCE);
-    if (match) used.add(match);
-    return !match;
-  });
+    if (name.length !== 2) continue;
+    fresh.forEach((share, index) => {
+      if (share.amount === null || squash(share.tx.title).slice(0, 2) !== name) return;
+      const diff = Math.abs(share.amount - line.amount);
+      if (diff > Math.abs(line.amount) * RECURRING_TOLERANCE) return;
+      pairs.push({line, index, diff, id: share.tx.id == null ? '' : String(share.tx.id), amount: share.amount});
+    });
+  }
+  const cmp = (a: string | number, b: string | number) => a < b ? -1 : a > b ? 1 : 0;
+  pairs.sort((a, b) => a.diff - b.diff || cmp(a.line.title, b.line.title) || a.line.amount - b.line.amount
+    || cmp(a.id, b.id) || a.amount - b.amount);
+  const replaced = new Set<PlannedLine>();
+  const used = new Set<number>();
+  for (const pair of pairs) {
+    if (replaced.has(pair.line) || used.has(pair.index)) continue;
+    replaced.add(pair.line);
+    used.add(pair.index);
+  }
+  const kept = planned.filter(line => !replaced.has(line));
   let lumpTotal = 0;
   let freshInstallment = 0;
   let missingCount = 0;
