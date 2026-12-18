@@ -1,6 +1,6 @@
 // 카드 결제 취소(음수 거래)를 원래 승인 결제와 묶는다(docs/INGEST_V2.md ⑫).
 // - 취소 = 카드 거래(삼성카드 문자 samsungcard_sms 또는 피클AI samsungcard) 중 금액이 음수인 승인 행(명세서 줄 제외).
-// - 원래 결제 = 같은 가맹점(이름이 겹침)·취소일 이전 180일 안·아직 취소되지 않은 금액이 취소 금액 이상인 양수 거래.
+// - 원래 결제 = 같은 가맹점(법인 표기·기호를 뺀 이름이 같거나 한쪽이 다른 쪽을 포함, 앞 글자만 같은 것은 다른 가맹점)·취소일 이전 180일 안·아직 취소되지 않은 금액이 취소 금액 이상인 양수 거래.
 //   남은 금액이 취소 금액과 같은 것(전체 취소) → 가까운 날짜 순으로 고른다. 부분 취소는 여러 번 묶일 수 있다.
 // - 묶은 결과는 metadata.cancel_link 로만 표시한다(DB 행은 바꾸지 않는다). 화면의 일별·카테고리 합계는 spendAmount 로
 //   취소된 만큼 빼고, 묶인 취소 행은 0 으로 센다. 원래 결제를 못 찾은 취소는 음수 그대로 센다(합계가 맞게).
@@ -31,7 +31,7 @@ export const merchantKey=(name:unknown)=>typeof name==='string'
 export function sameMerchant(a:unknown,b:unknown){
  const x=merchantKey(a),y=merchantKey(b);
  if(!x||!y)return false;
- return x===y||(Math.min(x.length,y.length)>=2&&(x.includes(y)||y.includes(x)))||(x.length>=3&&y.length>=3&&x.slice(0,3)===y.slice(0,3));
+ return x===y||(Math.min(x.length,y.length)>=2&&(x.includes(y)||y.includes(x)));
 }
 
 const stamp=(x:Tx)=>{
@@ -78,21 +78,33 @@ export function pairCardCancellations<T extends Tx>(items:readonly T[]){
 /** 화면용: 묶은 결과를 metadata.cancel_link 로 붙인 새 목록(입력 순서 유지, 묶인 것 없으면 같은 객체). */
 export function annotateCardCancellations<T extends Tx>(items:readonly T[]):T[]{
  const {pairs,absorbed}=pairCardCancellations(items);
- if(!pairs.size)return [...items];
  const links=new Map<T,CancelLink>();
  for(const [c,o] of pairs)links.set(c,{status:'matched',original_date:day(o)});
  for(const [o,cancelled] of absorbed)links.set(o,{status:cancelled>=(o.amount as number)?'full':'partial',cancelled});
  return items.map(x=>{
   const link=links.get(x);
-  return link?{...x,metadata:{...meta(x),cancel_link:link}}:x;
+  if(link)return {...x,metadata:{...meta(x),cancel_link:link}};
+  const m=x.metadata;
+  if(m&&typeof m==='object'&&'cancel_link' in m){
+   const {cancel_link:_drop,...rest}=m as Record<string,unknown>;
+   return {...x,metadata:rest};
+  }
+  return x;
  });
 }
 
 export function cancelLink(x:Tx):CancelLink|null{
- const link=meta(x).cancel_link as CancelLink|undefined;
- if(!link||typeof link!=='object')return null;
- if((link.status==='full'||link.status==='partial')&&typeof (link as {cancelled?:unknown}).cancelled==='number')return link;
- if(link.status==='matched')return link;
+ const link=meta(x).cancel_link as Record<string,unknown>|null|undefined;
+ if(!link||typeof link!=='object'||Array.isArray(link))return null;
+ if(link.status==='full'||link.status==='partial'){
+  const c=link.cancelled;
+  return typeof c==='number'&&Number.isFinite(c)&&c>0?{status:link.status,cancelled:c}:null;
+ }
+ if(link.status==='matched'){
+  const d=link.original_date;
+  if(d===null)return {status:'matched',original_date:null};
+  return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)?{status:'matched',original_date:d}:null;
+ }
  return null;
 }
 
