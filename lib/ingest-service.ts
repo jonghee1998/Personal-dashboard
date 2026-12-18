@@ -27,19 +27,31 @@ export type {IngestItem};
 
 // 키셋 페이지 조회를 끝까지 읽는다. 끝은 next_after 키가 있고 값이 null 인 것으로만 판단한다(행 개수로 판단하지 않음, 결정 E).
 // '모름'은 실패: next_after 키 없음·undefined·빈 문자열·문자열 아닌 값은 invalid page cursor, rows 원소가 일반 객체가 아니면 invalid page.
+// 검사 순서(한 페이지에 위반이 겹치면 앞의 것): ① error 전달 ② 페이지·rows 모양 ③ 행 id 누락·500행 초과(invalid page) ④ 커서 모양(invalid page cursor)
+// ⑤ 이미 본 커서(repeated page cursor) ⑥ id 오름차순(page id order) ⑦ 커서≠마지막 행 id(page cursor mismatch) ⑧ null 이면 종료.
+// fetchPage 예외는 잡지 않는다(원래 예외로 거절, 부분 결과 없음 → handleIngest 가 unexpected 로 바꿈).
 type Page={data:{rows:Row[];next_after:string|null}|null;error:unknown};
+// SQL 계약(supabase/migrations/20261124000100_ingest_support.sql): 한 페이지 최대 500행(n=least(greatest(p_limit,1),500)).
+export const INGEST_PAGE_SIZE=500;
 export async function readAllPages(fetchPage:(after:string|null)=>Promise<Page>):Promise<DbResult<Row[]|null>>{
  const rows:Row[]=[];const seen=new Set<string>();let after:string|null=null;
  while(true){
   const {data,error}=await fetchPage(after);
   if(error)return {data:null,error};
   if(!isObj(data)||!Array.isArray(data.rows)||!data.rows.every(isObj))return {data:null,error:new Error('invalid page')};
+  const page:Row[]=data.rows;
+  // SQL 계약: 행마다 id(비어있지 않은 문자열), 한 페이지 최대 500행. 어기면 정렬이 맞아도 invalid page.
+  if(page.length>INGEST_PAGE_SIZE||!page.every(r=>typeof r.id==='string'&&r.id!==''))return {data:null,error:new Error('invalid page')};
   if(!has(data,'next_after'))return {data:null,error:new Error('invalid page cursor')};
   const next:unknown=data.next_after;
-  if(next===null){rows.push(...data.rows);return {data:rows,error:null};}
-  if(typeof next!=='string'||next==='')return {data:null,error:new Error('invalid page cursor')};
-  if(seen.has(next))return {data:null,error:new Error('repeated page cursor')};
-  rows.push(...data.rows);seen.add(next);after=next;
+  if(next!==null&&(typeof next!=='string'||next===''))return {data:null,error:new Error('invalid page cursor')};
+  if(next!==null&&seen.has(next))return {data:null,error:new Error('repeated page cursor')};
+  // id 오름차순: 페이지 안은 엄격히 증가, 첫 행은 현재 after 보다 큼(종료 페이지 포함, lib/dashboard-read.ts readAllTransactions 와 같은 방식).
+  for(let i=0;i<page.length;i++){const prev:string|null=i===0?after:page[i-1].id;if(prev!==null&&!(prev<page[i].id))return {data:null,error:new Error('page id order')};}
+  if(next===null){rows.push(...page);return {data:rows,error:null};}
+  // next_after 는 마지막 반환 행 id(행 0개인데 커서가 있으면 모순).
+  if(page.length===0||next!==page[page.length-1].id)return {data:null,error:new Error('page cursor mismatch')};
+  rows.push(...page);seen.add(next);after=next;
  }
 }
 
