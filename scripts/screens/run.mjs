@@ -16,6 +16,7 @@ import {checkApiIngest} from './api-ingest.mjs';
 import {checkApiItems} from './api-items.mjs';
 import {dashboardSnapshot, FIXTURE_DAY, FIXTURE_NEWS_CATEGORY, FIXTURE_NEWS_CATEGORY_B, FIXTURE_NOW, FIXTURE_PREVIOUS_DAY, FIXTURE_TEXT} from './dashboard-fixture.mjs';
 import {firstDomDifference} from './dom-skeleton.mjs';
+import {annotateCardCancellations} from '../../lib/card-cancel.ts';
 
 const PORT = process.env.PORT || '3100';
 const SCREENS_DIR = process.env.SCREENS_DIR || '.screens';
@@ -500,6 +501,32 @@ async function checkTabInteractions(browser) {
     await expect(monthlyRow(page, FIXTURE_TEXT.installment).locator('.financeInstallment')).toHaveText('(할부 3개월)');
     await expect(monthlyRow(page, FIXTURE_TEXT.undatedMerchant)).toHaveCount(0);
     await captureFinanceState(page, 'finance-monthly-open-390.png');
+  });
+
+  // 결제 취소: /api/dashboard 와 같은 annotateCardCancellations 로 묶은 합성 거래(전체 취소 1쌍, 원래 결제 없는 취소 1건).
+  const cancelBase = {description: null, currency: 'KRW', status: 'confirmed', category: '합성지출분류C', source: '합성카드A', due_date: null, url: null, updated_at: `${FIXTURE_DAY}T10:00:00+09:00`, event_date: FIXTURE_DAY};
+  const cancelItems = annotateCardCancellations([
+    {...cancelBase, id: '00000000-0000-4000-8000-000000000931', kind: 'transaction', title: '합성가맹점G', amount: 7000, metadata: {source_system: 'samsungcard_sms', payment_type: '일시불', approved_at: `${FIXTURE_DAY}T08:00:00+09:00`}},
+    {...cancelBase, id: '00000000-0000-4000-8000-000000000932', kind: 'transaction', title: '(주)합성가맹점G', amount: -7000, metadata: {source_system: 'samsungcard_sms', sms_type: 'cancel', payment_type: '일시불', approved_at: `${FIXTURE_DAY}T11:00:00+09:00`}},
+    {...cancelBase, id: '00000000-0000-4000-8000-000000000933', kind: 'transaction', title: '합성가맹점H', amount: -2000, metadata: {source_system: 'samsungcard_sms', sms_type: 'cancel', payment_type: '일시불', approved_at: `${FIXTURE_DAY}T11:30:00+09:00`}},
+  ]);
+  await boundary(browser, '금융 결제 취소: 원래 결제와 묶어 일 합계에서 빼고, 못 찾은 취소는 음수로 센다', {dashboard: okDashboard(cancelItems)}, async page => {
+    const errs = await openDashboard(page);
+    if (errs.length) return errs;
+    await clickTab(page, '금융');
+    const details = page.locator('.dailyDetails');
+    // 22,000(기존) + 7,000 − 7,000(묶인 취소, 합계 제외) − 2,000(원래 결제 없는 취소) = 20,000
+    await expect(details.locator('.dailyDetailsTotal')).toHaveText('20,000원'); // pii-allow 합성 금액
+    const row = title => details.locator('.dailyTransactionWrap').filter({has: page.getByText(title, {exact: true})});
+    await expect(row('합성가맹점G').locator('.dailyInstallment')).toHaveText('(일시불) · 취소됨, 합계 제외');
+    const [, m, d] = FIXTURE_DAY.split('-').map(Number);
+    await expect(row('(주)합성가맹점G').locator('.dailyInstallment')).toHaveText(`(일시불) · ${m}.${d} 결제 취소, 합계 제외`);
+    await expect(row('(주)합성가맹점G')).toContainText('-7,000원'); // pii-allow 합성 금액
+    await expect(row('합성가맹점H').locator('.dailyInstallment')).toHaveText('(일시불) · 취소');
+    await expect(page.locator(`.financeCalendar [data-date="${FIXTURE_DAY}"] .financeCalendarAmount`)).toHaveText('2만');
+    await details.scrollIntoViewIfNeeded();
+    await shot(page, 'finance-cancel-390.png');
+    return [];
   });
 
   await run('금융 카테고리 부모 금액·하위 항목·날짜 없는 거래', async page => {

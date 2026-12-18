@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {ChevronDown,Search} from 'lucide-react';
 import {categoryGroups,cycleAmountLabel,cycleBasisNote,cycleGroups,detailRows,installmentLabel,isAggregateWithoutDetail,koreanDate,memoSearch} from '@/lib/finance-view';
 import {paymentTime} from '@/lib/transaction-time';
+import {cancelNote} from '@/lib/card-cancel';
 import type {MemoEditorProps,MemoPlace} from './finance-tab';
 import type {Item} from './use-dashboard-data';
 import type {PlannedLine} from '@/lib/card-bill';
@@ -31,7 +32,7 @@ function TransactionRow({item,place,editor,onSelect}:{
        : <div className="financeTransactionIdentity">{identity}</div>}
      <div className="financeTransactionAmount">
        <strong>{item.amount===null?'금액 미등록':won(item.amount)}</strong>
-       <small className="financeInstallment">{installmentLabel(item)}</small>
+       <small className="financeInstallment">{installmentLabel(item)}{cancelNote(item)}</small>
        <button type="button" className="financeAction" aria-label={item.title+' 메모 '+(memo?'수정':'추가')}
          onClick={()=>editing?editor.cancelMemo():editor.startMemo(item,place)}>{editing?'닫기':memo?'수정':'메모 추가'}</button>
      </div>
