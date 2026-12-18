@@ -3,6 +3,7 @@
 _마지막 갱신: 2026-12-18 (카드 문자 수신·카드 명세서 반영)_
 
 ## 현재 상태
+- 2026-12-18 조회·저장 순서 경합 방지 — 조회 중 쓰기가 시작·끝나면 그 응답은 버리고 쓰기가 다 끝난 뒤 다시 조회(자동 재조회는 저장 실패 안내를 지우지 않음), 추가 응답은 같은 id 를 두 번 붙이지 않음(lib/dashboard-read-guard.ts·components/dashboard/use-dashboard-data.ts, tests/dashboard-read-guard.test.mjs·tests/items-actions.test.mjs, 화면 경계 ⑨).
 - 2026-12-18 정기결제 대신하기 금액 가까운 순 1:1 — 여러 정기결제 줄·새 결제가 겹치면 차이 → 줄 이름 → 줄 금액 → 새 결제 id → 새 결제 금액 순으로 짝, 입력 순서와 상관없음(lib/card-bill.ts, tests/card-bill.test.mjs).
 - 2026-12-18 문자 겹침 방지 전체 점수 순 배정·취소 묶기 id·내용 동점(시각 같으면 id → 금액 → 제목 → 메모 → 카테고리 → 행 내용) — 입력 순서와 상관없음(lib/card-sms-merge.ts·lib/card-cancel.ts, tests/card-sms.test.mjs·tests/card-cancel.test.mjs).
 - 2026-12-18 문자 겹침 방지 보완: samsungcard 원장 승인 거래만 짝 후보, 앞 세 글자 비교를 없애고 sameMerchant 로 가맹점 비교, 동점이면 id 순(lib/card-sms-merge.ts, tests/card-sms.test.mjs).
