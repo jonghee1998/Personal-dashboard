@@ -284,6 +284,170 @@ test('순서: 한쪽 성공·한쪽 실패 조합', async () => {
   }
 });
 
+// ---- 쓰기 시작·끝 알림(onWriteStart·onWriteEnd) ----
+// 호출 순서를 log 에 기록한다. 'fetch' 는 실제 요청이 나간 시점.
+function notifyEnv(fetchFn) {
+  const log = [];
+  const f = (...a) => { log.push('fetch'); return fetchFn(...a); };
+  const hooks = {onWriteStart: () => log.push('start'), onWriteEnd: () => log.push('end')};
+  const s = store([taskRow()]);
+  const run = {
+    change: () => runChangeStatus({fetchFn: f, inFlight: new Set(), setBusy() {}, setItems: fn => { log.push('setItems'); s.set(fn); }, setError: e => log.push(`err:${e}`), ...hooks}, s.get()[0], 'done'),
+    add: () => runAddTask({fetchFn: f, inFlight: {current: false}, setBusy() {}, append: () => log.push('append'), setError: e => log.push(`err:${e}`), ...hooks}, '합성할일A'),
+    remove: () => runRemoveTask({fetchFn: f, inFlight: {current: false}, setRemoving() {}, archive: () => log.push('archive'), setError: e => log.push(`err:${e}`), ...hooks}, {id: A}),
+    memo: () => runSaveMemo({fetchFn: f, applyMetadata: () => log.push('applyMetadata'), setError: e => log.push(`err:${e}`), ...hooks}, {id: A}, '합성메모').catch(() => log.push('rejected')),
+  };
+  return {log, s, run};
+}
+const count = (log, k) => log.filter(x => x === k).length;
+const okBodies = {change: {item: taskRow({status: 'done'})}, add: {item: taskRow()}, remove: {deleted: true}, memo: {item: txRow()}};
+const failMsg = {change: MSG, add: '할 일을 추가하지 못했습니다. 다시 시도해 주세요.', remove: '할 일을 삭제하지 못했습니다. 다시 시도해 주세요.', memo: '거래 메모를 저장하지 못했습니다. 다시 시도해 주세요.'};
+const resultStep = {change: 'setItems', add: 'append', remove: 'archive', memo: 'applyMetadata'};
+
+test('알림: 네 함수 성공 시 onWriteStart 1번·onWriteEnd 1번', async () => {
+  for (const k of Object.keys(okBodies)) {
+    const e = notifyEnv(okFetch(okBodies[k]));
+    await e.run[k]();
+    assert.equal(count(e.log, 'start'), 1, k);
+    assert.equal(count(e.log, 'end'), 1, k);
+    assert.ok(e.log.indexOf('start') < e.log.indexOf('fetch'), k);
+    assert.ok(!e.log.includes('rejected'), k);
+  }
+});
+
+test('알림: 성공 시 onWriteEnd 는 결과 반영 뒤', async () => {
+  for (const k of Object.keys(okBodies)) {
+    const e = notifyEnv(okFetch(okBodies[k]));
+    await e.run[k]();
+    assert.equal(e.log.at(-1), 'end', `${k}: ${e.log}`);
+    // 상태 변경은 낙관 갱신(요청 전)만 있고, 나머지는 응답 뒤 결과를 반영한다
+    if (k === 'change') assert.deepEqual(e.log, ['setItems', 'start', 'fetch', 'end'], k);
+    else assert.ok(e.log.lastIndexOf(resultStep[k]) > e.log.indexOf('fetch'), k);
+    assert.ok(e.log.lastIndexOf(resultStep[k]) >= 0, k);
+    assert.ok(e.log.lastIndexOf(resultStep[k]) < e.log.indexOf('end'), k);
+  }
+});
+
+test('알림: 네 함수 실패 경우 onWriteStart 1번·onWriteEnd 1번', async () => {
+  for (const k of Object.keys(okBodies)) {
+    for (const [name, f] of commonFails) {
+      const e = notifyEnv(f);
+      await e.run[k]();
+      assert.equal(count(e.log, 'start'), 1, `${k} ${name}`);
+      assert.equal(count(e.log, 'end'), 1, `${k} ${name}`);
+      // 오류 문구는 onWriteEnd 시점에 이미 기록돼 있다
+      assert.ok(e.log.indexOf(`err:${failMsg[k]}`) >= 0, `${k} ${name}`);
+      assert.ok(e.log.indexOf(`err:${failMsg[k]}`) < e.log.indexOf('end'), `${k} ${name}`);
+      if (k === 'memo') assert.ok(e.log.includes('rejected'), name);
+      if (k !== 'memo') assert.equal(e.log.at(-1), 'end', `${k} ${name}`);
+    }
+  }
+});
+
+test('알림: 실패 시 onWriteEnd 는 revertStatus·setError 뒤', async () => {
+  const e = notifyEnv(rejectFetch(new Error('network')));
+  await e.run.change();
+  // setItems 는 낙관 갱신 1번 + 되돌림 1번
+  assert.deepEqual(e.log, ['setItems', 'start', 'fetch', 'setItems', `err:${MSG}`, 'end']);
+  assert.equal(statusOf(e.s.get(), A), 'pending');
+});
+
+test('알림: 빈 draft·진행 중 무시는 onWriteStart·onWriteEnd 0번', async () => {
+  const log = [];
+  const hooks = {onWriteStart: () => log.push('start'), onWriteEnd: () => log.push('end')};
+  const f = async () => { log.push('fetch'); return okRes({item: taskRow()}); };
+  const add = inFlight => ({fetchFn: f, inFlight, setBusy() {}, append() {}, setError() {}, ...hooks});
+  assert.equal(await runAddTask(add({current: false}), '   '), false);
+  assert.equal(await runAddTask(add({current: false}), ''), false);
+  assert.equal(await runAddTask(add({current: true}), '합성할일A'), false);
+  await runRemoveTask({fetchFn: f, inFlight: {current: true}, setRemoving() {}, archive() {}, setError() {}, ...hooks}, {id: A});
+  const s = store([taskRow()]);
+  await runChangeStatus({fetchFn: f, inFlight: new Set([A]), setBusy() {}, setItems: s.set, setError() {}, ...hooks}, s.get()[0], 'done');
+  assert.deepEqual(log, []);
+});
+
+test('알림: 진행 중 상태 변경 두 번째 호출은 알림 0번(첫 호출만 1·1)', async () => {
+  const f = controlled();
+  const log = [];
+  const s = store([taskRow()]);
+  const d = {fetchFn: f, inFlight: new Set(), setBusy() {}, setItems: s.set, setError() {}, onWriteStart: () => log.push('start'), onWriteEnd: () => log.push('end')};
+  const p1 = runChangeStatus(d, s.get()[0], 'done');
+  await runChangeStatus(d, s.get()[0], 'done');
+  assert.deepEqual(log, ['start']);
+  f.pending[0].resolve(okRes({item: taskRow({status: 'done'})}));
+  await p1;
+  assert.deepEqual(log, ['start', 'end']);
+});
+
+// 추가·삭제(inFlight.current 잠금)에 같은 호출이 겹칠 때의 알림. 앞 호출 상태별로 본다.
+function lockEnv() {
+  const f = controlled();
+  const log = [];
+  const hooks = {onWriteStart: () => log.push('start'), onWriteEnd: () => log.push('end')};
+  const addLock = {current: false}, removeLock = {current: false};
+  const add = () => runAddTask({fetchFn: f, inFlight: addLock, setBusy() {}, append: () => log.push('append'), setError: e => { if (e) log.push('err'); }, ...hooks}, '합성할일A');
+  const remove = () => runRemoveTask({fetchFn: f, inFlight: removeLock, setRemoving() {}, archive: () => log.push('archive'), setError: e => { if (e) log.push('err'); }, ...hooks}, {id: A});
+  return {f, log, add, remove, addLock, removeLock};
+}
+
+test('겹침: 추가·삭제 앞 호출이 예약만 되고 요청 전일 때 같은 호출은 합류하지 않고 알림 0번', async () => {
+  for (const k of ['add', 'remove']) {
+    const e = lockEnv();
+    const p1 = e[k]();            // 같은 동기 구간: 앞 호출은 아직 응답 대기도 시작 전
+    const r2 = await e[k]();      // 곧바로 같은 호출
+    if (k === 'add') assert.equal(r2, false, k);
+    assert.deepEqual(e.log, ['start'], k);  // 두 번째는 start 를 부르지 않음
+    await tick();
+    assert.equal(e.f.calls(), 1, k);         // 요청은 앞 호출 것 1개뿐
+    e.f.pending[0].resolve(okRes(k === 'add' ? {item: taskRow()} : {deleted: true}));
+    await p1;
+    assert.deepEqual(e.log, ['start', k === 'add' ? 'append' : 'archive', 'end'], k);
+  }
+});
+
+test('겹침: 추가·삭제 앞 호출이 응답 대기 중일 때 같은 호출은 알림 0번', async () => {
+  for (const k of ['add', 'remove']) {
+    const e = lockEnv();
+    const p1 = e[k]();
+    await tick();
+    assert.equal(e.f.calls(), 1, k);
+    await e[k]();
+    assert.equal(e.f.calls(), 1, k);
+    assert.deepEqual(e.log, ['start'], k);
+    e.f.pending[0].reject(new Error('fail'));
+    await p1;
+    assert.deepEqual(e.log, ['start', 'err', 'end'], k);
+  }
+});
+
+test('겹침: 추가·삭제 앞 호출이 성공한 뒤 같은 호출은 새로 1번·1번', async () => {
+  for (const k of ['add', 'remove']) {
+    const e = lockEnv();
+    const ok = () => okRes(k === 'add' ? {item: taskRow()} : {deleted: true});
+    const p1 = e[k](); await tick();
+    e.f.pending[0].resolve(ok()); await p1;
+    assert.equal(e[k === 'add' ? 'addLock' : 'removeLock'].current, false, k);
+    const p2 = e[k](); await tick();
+    assert.equal(e.f.calls(), 2, k);
+    e.f.pending[1].resolve(ok()); await p2;
+    const step = k === 'add' ? 'append' : 'archive';
+    assert.deepEqual(e.log, ['start', step, 'end', 'start', step, 'end'], k);
+  }
+});
+
+test('겹침: 추가·삭제 앞 호출이 실패한 뒤 같은 호출은 새로 1번·1번', async () => {
+  for (const k of ['add', 'remove']) {
+    const e = lockEnv();
+    const p1 = e[k](); await tick();
+    e.f.pending[0].reject(new Error('fail')); await p1;
+    assert.equal(e[k === 'add' ? 'addLock' : 'removeLock'].current, false, k);
+    const p2 = e[k](); await tick();
+    assert.equal(e.f.calls(), 2, k);
+    e.f.pending[1].reject(new Error('fail')); await p2;
+    assert.deepEqual(e.log, ['start', 'err', 'end', 'start', 'err', 'end'], k);
+  }
+});
+
 test('순서: 중간에 busy 가 실패한 행만 되돌린다(낙관값 유지 확인)', async () => {
   const e = raceEnv();
   const pa = e.change(A, 'done'), pb = e.change(B, 'done');
