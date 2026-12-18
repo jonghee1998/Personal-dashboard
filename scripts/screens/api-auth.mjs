@@ -68,7 +68,12 @@ export const ITEM_TASK = '00000000-0000-4000-8000-0000000000c2';
 export const ITEM_NEWS = '00000000-0000-4000-8000-0000000000c3';
 export const ITEM_TASK_DELETE = '00000000-0000-4000-8000-0000000000c4';
 export function fakeItemRows() {
-  const row = (id, kind, title, status) => ({id, user_id: FAKE_USER_ID, kind, title, status, metadata: {}});
+  // 열은 dashboard_items 전체 행 모양(route 의 isStatusWriteResult → isDashboardRow 를 통과해야 ⓐ·ⓐ2 가 200).
+  const at = '2026-01-01T00:00:00+00:00';
+  const row = (id, kind, title, status) => ({
+    id, user_id: FAKE_USER_ID, kind, external_id: `manual-합성-${id.slice(-2)}`, title, description: null, amount: null, currency: 'KRW',
+    status, category: null, source: null, event_date: null, due_date: null, url: null, metadata: {}, created_at: at, updated_at: at,
+  });
   return [
     row(ITEM_SETTLEMENT, 'settlement', '친구A 정산', 'pending'),
     row(ITEM_TASK, 'task', '합성할일A', 'pending'),
