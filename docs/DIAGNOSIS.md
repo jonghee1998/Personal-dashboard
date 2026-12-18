@@ -72,14 +72,14 @@
 - DELETE — 살릴: 실제 삭제가 아니라 `archived` 로 바꿔서 재수신 때 다시 살아나지 않는다 (`:56,64`, 수신 쪽 `app/api/ingest/route.ts:64`).
 
 **`/api/dashboard` GET — 살릴**
-- 세션 + RLS 로만 읽는다 (`app/api/dashboard/route.ts:10-12`). 거래는 키셋 페이지로 전부 읽고(`:22-35`), 나머지는 묶음별 500개 (`:15-20`). 동기화 상태 읽기가 실패해도 화면 값은 지킨다 (`:50-52`).
+- 세션 + RLS 로만 읽는다 (인증은 `app/api/dashboard/route.ts`). 조회 판정은 lib/dashboard-read.ts, 응답 조립은 lib/dashboard-response.ts(데이터 없음·모양 이상·id 역행·반복 커서는 500 Read failed, no-store). 거래는 키셋 페이지로 전부 읽고 나머지는 묶음별 500개. 동기화 상태 읽기가 실패해도 화면 값은 지킨다.
 - 아쉬운 점: 요청 한 번에 쿼리가 10개 이상(묶음 9 + 감시 출처 4)이다. 7단계에서 필요하면 뷰나 RPC 로 줄인다. 판정은 바꾸지 않는다.
 
 **`/api/sync-runs` — 메서드별**
 - POST — 다시(통합): 검증은 좋다. 성공이면 개수가 맞아야 하고(`app/api/sync-runs/route.ts:21`), 같은 run_id 재전송은 멱등(`:52-58`), 저장된 항목 수와 대조(`:61-67`). 하지만 항목 전송과 따로 놀고, 세고(`:65`) 쓰기(`:69`) 사이에 경쟁이 있으며, 동시 INSERT 충돌(23505)이 멱등 응답이 아니라 503 으로 나간다 (`:70`).
   - **대체 경로:** `/api/ingest` v2 요청의 `run` 블록(run_id, dataset, source_system, source_as_of, collected_at, expected_count …)을 같은 트랜잭션에서 `dashboard_sync_runs` 에 기록.
   - **대체 호출자:** 피클AI 가 v2 로 보낼 때부터. 9단계 전까지는 지금 POST 를 그대로 받는다(7절 호환성).
-- GET — 지울: 저장소 안에 부르는 곳이 없다(화면은 `/api/dashboard` 의 `syncHealth` 를 쓴다, `app/api/dashboard/route.ts:47-53`). **대체 경로:** `/api/dashboard` GET. **대체 호출자:** 없음(사람이 볼 땐 Supabase 대시보드나 개발 DB SQL).
+- GET — 지울: 저장소 안에 부르는 곳이 없다(화면은 `/api/dashboard` 의 `syncHealth` 를 쓴다, lib/dashboard-response.ts 의 syncHealth 계산). **대체 경로:** `/api/dashboard` GET. **대체 호출자:** 없음(사람이 볼 땐 Supabase 대시보드나 개발 DB SQL).
 
 **`/api/reconcile/transactions` POST — 지울**
 - 읽기 전용 대조(`app/api/reconcile/transactions/route.ts:21`). 카드사 1곳으로 고정된 리터럴(`:12`)과 월·계정 범위를 받는 일회성 도구다. 구조 탭에서도 정리 대상으로 표시했다 (`lib/architecture-content.ts:95`).
