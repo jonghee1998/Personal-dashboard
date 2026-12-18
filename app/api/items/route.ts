@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {z} from 'zod';
 import {adminDb,serverDb} from '@/lib/supabase-server';
 import {itemPatchSchema} from '@/lib/items-schema';
+import {WRITE_UNVERIFIED,isArchivedTaskResult,isCreatedTaskResult,isMemoWriteResult,isStatusWriteResult} from '@/lib/items-write';
 
 export async function PATCH(req:NextRequest){
  const db=await serverDb();
@@ -16,12 +17,14 @@ export async function PATCH(req:NextRequest){
    // 정산·할 일의 pending↔done 만. 보관된 행(삭제한 할 일)은 늦게 온 체크로 되살리지 않는다.
    const {data,error}=await db.from('dashboard_items').update({status:input.status}).eq('id',input.id).eq('user_id',user.id).in('kind',['settlement','task']).neq('status','archived').select().single();
    if(error||!data)return NextResponse.json({error:'Update failed'},{status:400});
+   if(!isStatusWriteResult(data,input.id,input.status,user.id))return NextResponse.json(WRITE_UNVERIFIED,{status:500,headers:{'Cache-Control':'no-store'}});
    return NextResponse.json({item:data});
  }
  // 한 UPDATE 로 metadata.memo 만 바꾼다(읽고 다시 쓰는 사이 다른 쓰기를 덮어쓰지 않음). 본인 거래가 아니면 null.
  const {data,error}=await db.rpc('dashboard_item_set_memo',{p_id:input.id,p_memo:input.memo.trim()});
  if(error)return NextResponse.json({error:'Memo save failed'},{status:400});
  if(data==null)return NextResponse.json({error:'Transaction not found'},{status:404});
+ if(!isMemoWriteResult(data,input.id,input.memo.trim(),user.id))return NextResponse.json(WRITE_UNVERIFIED,{status:500,headers:{'Cache-Control':'no-store'}});
  return NextResponse.json({item:data});
 }
 
@@ -44,6 +47,7 @@ export async function POST(req:NextRequest){
      due_date:null,url:null,metadata:{created_manually:true}
    }).select().single();
    if(error||!data)return NextResponse.json({error:'Create failed'},{status:400});
+   if(!isCreatedTaskResult(data,parsed.data.title,user.id))return NextResponse.json(WRITE_UNVERIFIED,{status:500,headers:{'Cache-Control':'no-store'}});
    return NextResponse.json({item:data},{status:201});
  }catch{return NextResponse.json({error:'Create failed'},{status:500})}
 }
@@ -57,5 +61,6 @@ export async function DELETE(req:NextRequest){
  if(!parsed.success)return NextResponse.json({error:'Invalid task'},{status:400});
  const {data,error}=await db.from('dashboard_items').update({status:'archived'}).eq('id',parsed.data.id).eq('user_id',user.id).eq('kind','task').select('id').maybeSingle();
  if(error||!data)return NextResponse.json({error:'Delete failed'},{status:404});
+ if(!isArchivedTaskResult(data,parsed.data.id))return NextResponse.json(WRITE_UNVERIFIED,{status:500,headers:{'Cache-Control':'no-store'}});
  return NextResponse.json({deleted:true});
 }

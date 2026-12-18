@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {apiItemsCases, judgeItemsCase} from '../scripts/screens/api-items.mjs';
 import {
-  FAKE_USER_ID, ITEM_SETTLEMENT, ITEM_TASK, ITEM_NEWS, ITEM_TASK_DELETE, VALID_ACCESS_TOKEN,
+  FAKE_AUTH_USER, FAKE_USER_ID, ITEM_SETTLEMENT, ITEM_TASK, ITEM_NEWS, ITEM_TASK_DELETE, VALID_ACCESS_TOKEN,
   fakeItemRows, fakePatchItems, fakeSupabaseResponse, parseFilter, sessionCookie, startFakeSupabase, validSessionCookie,
 } from '../scripts/screens/api-auth.mjs';
 import {itemPatchSchema} from '../lib/items-schema.ts';
+import {isDashboardRow} from '../lib/dashboard-read.ts';
+import {isStatusWriteResult} from '../lib/items-write.ts';
 
 const cases = Object.fromEntries(apiItemsCases().map(c => [c.id, c]));
 const OBJ = 'application/vnd.pgrst.object+json';
@@ -58,7 +60,8 @@ test('가짜 PATCH: 조건에 맞는 1행만 바꾸고, 0행이면 406·변화 �
 
 test('판정: 기대대로면 문제 없음', () => {
   const patch = id => [{method: 'PATCH', path: '/rest/v1/dashboard_items', query: statusQuery(id)}];
-  assert.deepEqual(judgeItemsCase(cases.a, {status: 200, bodyText: JSON.stringify({item: {status: 'done'}}), calls: patch(ITEM_SETTLEMENT), rows: {[ITEM_SETTLEMENT]: 'done'}}), []);
+  assert.deepEqual(judgeItemsCase(cases.a, {status: 200, bodyText: JSON.stringify({item: {id: ITEM_SETTLEMENT, status: 'done'}}), calls: patch(ITEM_SETTLEMENT), rows: {[ITEM_SETTLEMENT]: 'done'}}), []);
+  assert.deepEqual(judgeItemsCase(cases.a2, {status: 200, bodyText: JSON.stringify({item: {id: ITEM_TASK, status: 'done'}}), calls: patch(ITEM_TASK), rows: {[ITEM_TASK]: 'done'}}), []);
   assert.deepEqual(judgeItemsCase(cases.b, {status: 400, bodyText: '{"error":"Invalid payload"}', calls: [], rows: {[ITEM_SETTLEMENT]: 'done'}}), []);
   assert.deepEqual(judgeItemsCase(cases.c, {status: 400, bodyText: '{"error":"Update failed"}', calls: patch(ITEM_NEWS), rows: {[ITEM_NEWS]: 'active'}}), []);
   assert.deepEqual(judgeItemsCase(cases.e1, {status: 200, bodyText: '{"deleted":true}', calls: [], rows: {[ITEM_TASK_DELETE]: 'archived'}}), []);
@@ -75,6 +78,30 @@ test('판정: 조건 빠짐·옛 형식 통과·행 되살아남·PATCH 나감�
   const e2 = judgeItemsCase(cases.e2, {status: 200, bodyText: '{"item":{}}', calls: [], rows: {[ITEM_TASK_DELETE]: 'done'}});
   assert.ok(e2.some(e => e.includes('행 …c4 done')));
   assert.ok(judgeItemsCase(cases.d, {status: 400, bodyText: '{}', calls: noKind, rows: {[ITEM_TASK]: 'done'}}).some(e => e.includes('PATCH')));
+});
+
+test('판정: item.id 불일치·삭제 500 을 잡는다', () => {
+  const patch = id => [{method: 'PATCH', path: '/rest/v1/dashboard_items', query: statusQuery(id)}];
+  const wrongId = judgeItemsCase(cases.a, {status: 200, bodyText: JSON.stringify({item: {id: ITEM_TASK, status: 'done'}}), calls: patch(ITEM_SETTLEMENT), rows: {[ITEM_SETTLEMENT]: 'done'}});
+  assert.ok(wrongId.some(e => e.includes('item.id')), wrongId.join('; '));
+  const noId = judgeItemsCase(cases.a2, {status: 200, bodyText: JSON.stringify({item: {status: 'done'}}), calls: patch(ITEM_TASK), rows: {[ITEM_TASK]: 'done'}});
+  assert.ok(noId.some(e => e.includes('item.id')), noId.join('; '));
+  const del500 = judgeItemsCase(cases.e1, {status: 500, bodyText: '{"error":"Write unverified"}', calls: [], rows: {[ITEM_TASK_DELETE]: 'archived'}});
+  assert.ok(del500.some(e => e.includes('상태 500')), del500.join('; '));
+});
+
+test('fakeItemRows 4행은 isDashboardRow 통과', () => {
+  const rows = fakeItemRows();
+  assert.equal(rows.length, 4);
+  for (const r of rows) {
+    assert.equal(isDashboardRow(r), true, r.id);
+    assert.equal(r.user_id, FAKE_USER_ID);
+  }
+  assert.equal(FAKE_AUTH_USER.id, FAKE_USER_ID);
+  assert.deepEqual(rows.map(r => [r.kind, r.title, r.status]), [['settlement', '친구A 정산', 'pending'], ['task', '합성할일A', 'pending'], ['news', '합성뉴스A', 'active'], ['task', '합성할일B', 'pending']]);
+  // 상태 PATCH 응답 행이 서버 검증(isStatusWriteResult)을 통과해야 빌드 앱 ⓐ·ⓐ2 가 200 이다.
+  const a = fakePatchItems(rows, statusQuery(ITEM_SETTLEMENT), OBJ, {status: 'done'});
+  assert.equal(isStatusWriteResult(a.body, ITEM_SETTLEMENT, 'done', FAKE_AUTH_USER.id), true);
 });
 
 test('가짜 서버는 행을 메모리에 두고 resetItems 로 되돌린다', async () => {
