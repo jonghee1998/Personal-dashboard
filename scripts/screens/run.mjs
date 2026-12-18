@@ -933,7 +933,26 @@ async function checkDataBoundaries(browser) {
   };
   const rowsOf = (page, title) => taskPanel(page).locator('.listitem', {hasText: title});
   const doneNotice = page => page.getByText('DB 조회 완료');
-  const noNotice = async (page, when) => (await doneNotice(page).count()) ? [`${when}: 'DB 조회 완료' 알림이 나옴(버려야 할 응답이 반영됨)`] : [];
+  /** 'DB 조회 완료' 가 검사 시점 사이에 잠깐 나왔다 사라져도 잡도록 페이지 안에서 한 번이라도 나왔는지 기록한다. */
+  const watchNotice = async page => {
+    try {
+      await page.evaluate(() => {
+        window.__doneNoticeSeen = false;
+        const check = () => { if ((document.body?.textContent ?? '').includes('DB 조회 완료')) window.__doneNoticeSeen = true; };
+        new MutationObserver(check).observe(document.body, {childList: true, subtree: true, characterData: true});
+        check();
+      });
+      return [];
+    } catch (e) { return [`'DB 조회 완료' 알림 감시 설치 실패: ${e.message}`]; }
+  };
+  /** 지금 보이거나, 감시 시작 뒤 한 번이라도 나왔으면 실패. 감시 결과를 못 읽으면 통과로 치지 않는다. */
+  const noNotice = async (page, when) => {
+    if (await doneNotice(page).count()) return [`${when}: 'DB 조회 완료' 알림이 나옴(버려야 할 응답이 반영됨)`];
+    const seen = await page.evaluate(() => window.__doneNoticeSeen).catch(() => undefined);
+    if (seen === true) return [`${when}: 'DB 조회 완료' 알림이 한 번 나왔다 사라짐(버려야 할 응답이 반영됨)`];
+    if (seen !== false) return [`${when}: 'DB 조회 완료' 알림 감시 결과를 읽지 못함`];
+    return [];
+  };
   const archivedB = route => route.fulfill(json(200, (s => ({...s, items: [...s.items, {...taskB(), status: 'archived'}]}))(dashboardSnapshot())));
   const okPost = (route, e) => route.fulfill(e.method === 'POST' ? json(201, {item: taskB()}) : json(500, {}));
   /** 1번째 GET=first, 2번째=g2 뒤 second, 3번째 이후=g3 뒤 third (gate 가 없으면 바로) */
@@ -952,6 +971,8 @@ async function checkDataBoundaries(browser) {
     await boundary(browser, '경계 ⑨-1 조회 중 할 일 추가 → 늦은 이전 응답이 새 할 일을 지우지 않음', {dashboard: staged(c, okDashboard(), [g2, okDashboard()], [g3, okDashboard([taskB()])]), items: okPost}, async page => {
       const open = await openDashboard(page);
       if (open.length) return open;
+      const watch = await watchNotice(page);
+      if (watch.length) return watch;
       await page.locator('button.refreshButton').click();
       if (!await waitCalls(() => c.calls, 2)) return [`새로고침 GET 없음 (조회 ${c.calls}번)`];
       await addTask(page);
@@ -981,6 +1002,8 @@ async function checkDataBoundaries(browser) {
       const open = await openDashboard(page);
       if (open.length) return open;
       if (!await visible(deleteButton(page, TASK_B))) return [`두 번째 할 일 '${TASK_B}' 없음`];
+      const watch = await watchNotice(page);
+      if (watch.length) return watch;
       await page.locator('button.refreshButton').click();
       if (!await waitCalls(() => c.calls, 2)) return [`새로고침 GET 없음 (조회 ${c.calls}번)`];
       await deleteButton(page, TASK_B).click();
@@ -996,6 +1019,7 @@ async function checkDataBoundaries(browser) {
       await sleep(500);
       if (await rowsOf(page, TASK_B).count()) errs.push(`재조회 반영 뒤 '${TASK_B}' 가 보임`);
       if (c.calls !== 3) errs.push(`GET ${c.calls}번 (기대 정확히 3번)`);
+      errs.push(...await noNotice(page, '재조회 반영 뒤'));
       const del = log.filter(x => x.method === 'DELETE');
       if (del.length !== 1 || !same(del[0].body, {id: taskB().id})) errs.push(`DELETE 본문 ${JSON.stringify(del.map(x => x.body))}`);
       return errs;
@@ -1009,6 +1033,8 @@ async function checkDataBoundaries(browser) {
     await boundary(browser, '경계 ⑨-3 저장 진행 중 이전 GET 도착 → 저장이 끝난 뒤 재조회 정확히 1회', {dashboard: staged(c, okDashboard(), [null, okDashboard()], [null, okDashboard([taskB()])]), items: async (route, e) => { await gw.wait; await okPost(route, e).catch(() => {}); }}, async (page, log) => {
       const open = await openDashboard(page);
       if (open.length) return open;
+      const watch = await watchNotice(page);
+      if (watch.length) return watch;
       await addTask(page);
       if (!await waitCalls(() => log.filter(x => x.method === 'POST').length, 1)) return ['POST 요청이 안 감'];
       await page.locator('button.refreshButton').click();
@@ -1036,6 +1062,8 @@ async function checkDataBoundaries(browser) {
     await boundary(browser, '경계 ⑨-4 저장 실패 뒤 재조회가 성공해도 오류 안내·복원 상태 유지', {dashboard: staged(c, okDashboard(), [g2, okDashboard()], [null, okDashboard()]), items: (route, e) => route.fulfill(e.method === 'PATCH' ? json(500, {error: '합성 오류'}) : json(500, {}))}, async (page, log) => {
       const open = await openDashboard(page);
       if (open.length) return open;
+      const watch = await watchNotice(page);
+      if (watch.length) return watch;
       await page.locator('button.refreshButton').click();
       if (!await waitCalls(() => c.calls, 2)) return [`새로고침 GET 없음 (조회 ${c.calls}번)`];
       const check = taskPanel(page).locator(`button.check[aria-label^="${FIXTURE_TEXT.task} "]`);
@@ -1045,10 +1073,12 @@ async function checkDataBoundaries(browser) {
       if (!await visible(failed())) return ["'상태 저장에 실패했습니다' 안 보임"];
       try { await page.waitForFunction(label => !document.querySelector(`.taskPanel button.check[aria-label^="${label} "]`)?.classList.contains('checked'), FIXTURE_TEXT.task, {timeout: 5_000}); }
       catch { return ['체크가 되돌아가지 않음']; }
-      const errs = [];
+      const errs = [...await noNotice(page, '이전 응답 도착 전')];
       g2.open();
       if (!await waitCalls(() => c.calls, 3)) errs.push(`재조회 GET 3번째가 없음 (조회 ${c.calls}번)`);
       await sleep(500);
+      if (c.calls !== 3) errs.push(`GET ${c.calls}번 (기대 정확히 3번)`);
+      errs.push(...await noNotice(page, '재조회 반영 뒤'));
       if (!await failed().isVisible()) errs.push("재조회 성공 뒤 '상태 저장에 실패했습니다' 가 사라짐");
       if (await checked()) errs.push('재조회 뒤 체크가 checked 로 돌아옴');
       const patch = log.filter(x => x.method === 'PATCH');
