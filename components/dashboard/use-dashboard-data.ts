@@ -23,7 +23,7 @@ export function useDashboardData(){
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
  /** keepError: 자동 재조회는 true 라 저장 실패 안내를 지우지 않는다. 사용자·주기 조회는 false. */
  const read:(keepError:boolean)=>Promise<boolean>=useCallback(async(keepError:boolean)=>{
-   if(readInFlight.current)return false;
+   if(readInFlight.current||!mounted.current)return false;
    readInFlight.current=true;
    let again=false;
    try{
@@ -43,7 +43,7 @@ export function useDashboardData(){
    }
  },[]);
  const refresh=useCallback(()=>read(false),[read]);
- const writeHooks={onWriteStart:()=>guard.current.beginWrite(),onWriteEnd:()=>{if(guard.current.endWrite())void read(true)}};
+ const writeHooks={onWriteStart:()=>guard.current.beginWrite(),onWriteEnd:()=>{if(guard.current.endWrite()&&mounted.current)void read(true)}};
  useEffect(()=>{void refresh();const id=setInterval(()=>void refresh(),60000);return()=>clearInterval(id)},[refresh]);
  useEffect(()=>{try{void browserDb().auth.getUser().then(r=>setUserEmail(r.data.user?.email??''),()=>setUserEmail(''))}catch{setUserEmail('')}},[]);
  const manualRefresh=async()=>{

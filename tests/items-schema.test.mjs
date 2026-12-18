@@ -90,7 +90,9 @@ test('데이터 훅: 조회 판정·쓰기 알림·자동 재조회 연결', () 
   assert.ok(!/setHasSnapshot\(true\);setError\(''\)/.test(src), '반영 시 무조건 setError(\'\') 금지');
   // 자동 재조회는 read(true), 사용자·주기 조회는 read(false)
   assert.ok(src.includes('read(false)'));
-  assert.ok(src.includes('if(guard.current.endWrite())void read(true)'));
+  // endWrite() 는 언제나 실행하고, 재조회는 마운트 중일 때만(언마운트 뒤 GET 0회).
+  assert.ok(src.includes('if(guard.current.endWrite()&&mounted.current)void read(true)'));
+  assert.ok(src.includes('if(readInFlight.current||!mounted.current)return false;'), '언마운트 뒤 read 차단');
   assert.match(src, /markStale\(\)/);
   assert.ok(src.includes('mounted.current'));
   assert.ok(src.includes('setItems(old=>appendUnique(old,row))'));

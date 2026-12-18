@@ -137,3 +137,57 @@ test('훅 read: 언마운트 뒤에는 예약된 재조회를 부르지 않음',
   assert.equal(st.applied, 0);
   assert.equal(st.gets.length, 1, '언마운트 뒤 재조회');
 });
+
+test('훅 read: 쓰기 진행 중 응답 보류 뒤 언마운트되면 쓰기가 끝나도 재조회 0회(1·2·4건)', async () => {
+  // endBeforeUnmount: 언마운트 전에 먼저 끝나는 쓰기 수(나머지는 언마운트 뒤에 끝남)
+  for (const [writes, endBeforeUnmount] of [[1, 0], [2, 0], [2, 1], [4, 0], [4, 3]]) {
+    const label = `쓰기 ${writes}건, 언마운트 전 완료 ${endBeforeUnmount}건`;
+    const {st, api, resolveGet} = hook();
+    const w = api.writeHooks;
+    void api.read(false); await settle();
+    await resolveGet(0, snap());
+    for (let i = 0; i < writes; i++) w.onWriteStart();
+    void api.manualRefresh(); await settle();
+    await resolveGet(1, snap()); // 쓰기 진행 중 도착 → 버리고 재조회 보류(markStale)
+    assert.equal(st.applied, 1, label);
+    assert.equal(st.gets.length, 2, `${label}: 쓰기 진행 중 재조회`);
+    for (let i = 0; i < endBeforeUnmount; i++) w.onWriteEnd();
+    await settle();
+    assert.equal(st.gets.length, 2, `${label}: 마지막 쓰기 전 재조회`);
+    st.mounted.current = false;
+    for (let i = endBeforeUnmount; i < writes; i++) w.onWriteEnd();
+    await settle();
+    assert.equal(st.gets.length, 2, `${label}: 언마운트 뒤 쓰기 완료가 재조회를 부름`);
+    assert.equal(st.notice, '', label);
+  }
+  // 대조군: 마운트된 채로 마지막 쓰기가 끝나면 재조회 정확히 1회
+  const {st, api, resolveGet} = hook();
+  void api.read(false); await settle();
+  await resolveGet(0, snap());
+  api.writeHooks.onWriteStart(); api.writeHooks.onWriteStart();
+  void api.manualRefresh(); await settle();
+  await resolveGet(1, snap());
+  api.writeHooks.onWriteEnd(); await settle();
+  assert.equal(st.gets.length, 2);
+  api.writeHooks.onWriteEnd(); await settle();
+  assert.equal(st.gets.length, 3, '마운트 상태 마지막 쓰기 뒤 재조회 1회');
+});
+
+test('훅 read: 언마운트 뒤 도착한 응답·쓰기 완료·직접 호출 모두 조회하지 않음', async () => {
+  const {st, api, resolveGet} = hook();
+  const A = taskA();
+  void api.read(false); await settle();
+  await resolveGet(0, snap());
+  let finishPatch;
+  const patch = runChangeStatus({...api.writeHooks, fetchFn: () => new Promise(r => { finishPatch = r; }), inFlight: new Set(), setBusy() {}, setItems: f => { st.items = f(st.items); }, setError: v => { st.error = v; }}, A, 'done');
+  await settle();
+  void api.manualRefresh(); await settle();
+  st.mounted.current = false; // 쓰기·조회 진행 중 언마운트
+  await resolveGet(1, snap()); // 언마운트 뒤 도착 → 반영 안 함
+  assert.equal(st.applied, 1);
+  finishPatch({ok: false, status: 500, json: async () => ({})}); // 쓰기는 실패로 끝남
+  await patch; await settle();
+  assert.equal(st.gets.length, 2, '언마운트 뒤 실패한 쓰기 완료가 재조회를 부름');
+  void api.read(true); void api.read(false); void api.refresh(); await settle();
+  assert.equal(st.gets.length, 2, '언마운트 뒤 직접 호출이 조회함');
+});
