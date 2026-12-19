@@ -111,6 +111,7 @@
     ".github/workflows/cleanup-branches.yml",
     ".github/workflows/dashboard-qa.yml"
   ],
+  "screensSameForAnyBase": true,
   "structureRoots": [
     "app/*/",
     "app/api/*/",
