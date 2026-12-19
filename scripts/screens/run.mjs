@@ -8,7 +8,7 @@
 import {spawn} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {chromium, expect} from '@playwright/test';
+import {chromium, webkit, expect} from '@playwright/test';
 import {createInterface} from 'node:readline';
 import {checkApiAuth, fakeAppEnv, startFakeSupabase, validSessionCookie} from './api-auth.mjs';
 import {checkApiLogs} from './api-log.mjs';
@@ -1282,6 +1282,35 @@ try {
 
   await checkTabInteractions(browser);
   await checkDataBoundaries(browser);
+
+  // 엔진 2.141.0: 아이폰은 사파리 엔진이라 탭 첫 화면을 사파리(WebKit) 390·360으로도 찍는다(tab-<id>-webkit-<폭>.png).
+  // 비교 목록(expected.mjs)에는 넣지 않는다. 크롬 390은 위의 tab-<id>-390.png.
+  {
+    let wk = null;
+    try { wk = await webkit.launch(); }
+    catch (e) { fail('사파리(WebKit)', [`띄우지 못함(npx playwright install --with-deps chromium webkit 필요): ${e.message.split('\n')[0]}`]); }
+    if (wk) {
+      try {
+        for (const w of [390, 360]) {
+          const {context, page} = await sessionPage(wk, w, 844);
+          try {
+            const open = await openDashboard(page);
+            if (open.length) { fail(`사파리 ${w}`, open); continue; }
+            for (const [id, tabLabel] of TABS) {
+              const name = `사파리 탭 ${id} ${w}`;
+              try {
+                await clickTab(page, tabLabel);
+                await checkTabEntry(page, id, tabLabel);
+                await shot(page, `tab-${id}-webkit-${w}.png`);
+                const {sw, iw} = await overflow(page);
+                if (sw > iw) fail(name, [`가로 넘침 scrollWidth ${sw} > innerWidth ${iw}`]); else console.log(`PASS ${name}`);
+              } catch (e) { fail(name, [e.message.split('\n')[0]]); }
+            }
+          } finally { await context.close(); }
+        }
+      } finally { await wk.close(); }
+    }
+  }
 
   const api =await checkApiAuth(BASE, fake);
   if (api.problems.length) fail('api 인증 검사', [`${api.problems.length}건`]);
