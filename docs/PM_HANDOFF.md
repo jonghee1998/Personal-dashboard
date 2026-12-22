@@ -35,6 +35,7 @@ _마지막 갱신: 2026-12-18 (카드 문자 수신·카드 명세서 반영)_
 ## 장애·원인
 - 2026-12-18: CI 화면 테스트 스크린샷이 매번 "No files were found"로 안 남음 → 원인: upload-artifact@v4가 숨김 폴더(`.screens/`)를 기본으로 뺌. 조치: ci.yml 업로드에 `include-hidden-files: true` (허브 엔진 2.104.1, 재발 방지: 허브 workflow-lint 테스트 + 설정 점검 6번).
 - 2026-12-19: 화면 테스트가 탭 첫 화면을 사파리(WebKit) 390·360으로도 찍음(`tab-<id>-webkit-<폭>.png`, 비교 목록 expected.mjs에는 안 넣음). 아이폰은 사파리 엔진이라 크롬만으로는 못 잡는 모양이 있음. ci.yml에 webkit 설치, 엔진 사진 확인(`screens-proof.mjs`, 엔진 기준 사파리 390·360·크롬 390이 없으면 실패), PR에서 사진을 잡 로그에 남김(`screens-log.mjs out`). 엔진 2.141.0.
+- 2026-12-23: 화면 검사 브라우저 설치를 엔진 공통 `pw-install.sh`로(엔진 2.170.0): 6분에 끊고, 끊긴 설치가 남긴 apt-get·dpkg를 최대 2분 기다린 뒤 정리해 한 번 더 깖. 단계 제한 15분, 화면 잡 25분. 엔진이 그 전 판이면 예전 명령(`npx playwright install --with-deps chromium webkit`). 계기: 허브 #847에서 첫 설치가 끊기면 두 번째가 잠금에 걸려 실패, 이 저장소는 시간 제한·다시 깔기가 없어 멈추면 잡 20분을 다 썼음. 재발 방지는 허브 `pw-install.test`.
 - 2026-12-11: `orchestrator`·`pm-merge`가 `pull_request_target`으로 깰 때마다 startup_failure(2026-12-03부터). 원인: GitHub이 2026-12-02부터 공개 저장소에서 이 이벤트를 막음. 조치: 허브 엔진 2.23.4에 맞춰 호출 파일에서 뺌(반영은 push(main)로 바로, 반영 없이 닫은 최종 PR은 다음 순찰이 취소). 재발 방지: 허브 `check-projects` E2가 이 트리거를 쓰면 ❌.
 - 2026-11-24: 운영 Supabase 무료 플랜 활성 2개 한도로 개발 프로젝트 일시정지 → 개발 DB 검증을 CI Postgres(`db` 잡)로 대체.
 - (멈춤·실패가 생기면 날짜·증상·원인·조치를 한 줄씩 더한다 — 허브 NEW_PROJECT 4장 3번)
