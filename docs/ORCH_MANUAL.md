@@ -34,8 +34,11 @@ CI `screens` 잡의 스크린샷 업로드(`actions/upload-artifact@v4`)는 `.sc
 | `PICKLE_INGEST_TOKEN` | Vercel · 서버 비밀 | 피클AI 수신 인증(`lib/collector-auth.ts`) | 수신 401 |
 | `DASHBOARD_USER_ID` | Vercel · 서버 | 수신 데이터의 사용자 ID | 없거나 UUID 가 아니면 `/api/ingest` 503 `Server not configured` |
 | `BACKFILL_APPLY_ENABLED` | Vercel · 없어야 함(일회성 API 삭제됨) | 없음 — [DEPLOY.md](DEPLOY.md)가 비어 있는지 확인 | — |
+| `PW_APT_CACHE` | 워크플로 env · `.github/workflows/ci.yml` screens 잡 "Playwright 브라우저 설치" 단계(값 `~/.orch-apt`, 바로 앞 "시스템 패키지 보관함" 단계의 `actions/cache`가 보관) | 엔진 `pw-install.sh`(허브 엔진 2.178.0, 브라우저용 시스템 패키지 .deb 보관) | 없거나 엔진이 2.178.0 전이면 매번 미러에서 받음(미러가 느리면 화면 검사가 실패할 수 있음) |
 
 연결 관계: 피클AI(v2 본문)·폰 단축어(카드 문자 `card_sms`, 같은 토큰) → `POST /api/ingest`(`PICKLE_INGEST_TOKEN`) → Supabase(서비스 키, 운영 프로젝트 'JH personal dashboard') → 화면. 운영 값 확인·변경은 사람 몫이며 절차는 [DEPLOY.md](DEPLOY.md).
+
+화면 검사 시스템 패키지 보관(2026-12-23, 허브 엔진 2.178.0): 설치 앞에서 `actions/cache`로 `~/.orch-apt`를 열고(열쇠 `orch-apt-<ImageOS>-<ImageVersion>-<arch>-wk-<package-lock 해시>`, 같은 이미지 보관본도 꺼냄, 실패해도 계속) 설치 단계에 `PW_APT_CACHE: ~/.orch-apt`를 넘깁니다. `pw-install.sh`가 보관한 .deb를 넣고 설치가 되면 받은 .deb를 모읍니다. 계기: 퀀트 #671 화면 검사가 미러 약 100KB/s로 webkit용 140MB를 두 번 다 못 받아 실패. 지키는 테스트: 허브 `scripts/orch/pw-install.test.mjs`.
 
 ## 보안 헤더 (2026-12-12)
 
