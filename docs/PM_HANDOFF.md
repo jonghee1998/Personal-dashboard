@@ -22,7 +22,7 @@ _마지막 갱신: 2026-12-18 (카드 문자 수신·카드 명세서 반영)_
   - ③ #32: `/api/ingest` v1·v2가 함수로만 저장(`lib/ingest-service.ts`). 메모는 원자적으로 갱신하고, 조회는 RPC 페이지로 하며, 원천 ID 공백을 정규화(`20261124000100_ingest_support.sql`). v1도 이제 행별로 "보낸 키만 갱신"한다.
   - ④ #37: `/api/items` 옛 형식 삭제, 상태 수정은 정산·할 일의 pending/done만. `/api/sync-runs` GET 삭제. 예시 v1·v2(`examples/`).
   - ⑤ #42: 일회성 API 4개 삭제. 당시 백필 없이 동작을 확인하던 `tests/db/90`은 12단계에서 백필 마이그레이션과 함께 제거했다.
-- 엔진: 자동 모드(`ORCH_AUTO`)가 켜져 있다. 시작·감사 지적 반영·최종 반영·다음 계획 작성(`plan-next`)을 모두 자동으로 한다. Claude 사용량 한도에 걸리면 풀리는 시각까지 기다린다. 사람만 할 수 있는 일은 "사람 할 일 (자동 모드)" Issue(`orch:human`)에 쌓는다.
+- 엔진: 새 엔진(2026-12-26)이다. 카드 Issue에 `orch:go`를 붙인 일만 시작하고, 다음 일을 스스로 쓰지 않는다. Claude 사용량 한도에 걸리면 풀리는 시각까지 기다렸다가 이어서 한다. 사람만 할 수 있는 일은 "사람 할 일 (자동 모드)" Issue(`orch:human`)에 적는다.
 - 2026-12-11: 엔진 2.24.0 호출 파일·공통 도구 맞춤(허브 `sync-engine`): .claude/agents/, .claude/skills/tdd-workflow, .claude/skills/verification-loop. 엔진 본문은 허브 @engine-stable.
 - 2026-12-12: 엔진 2.30.0 호출 파일·공통 도구 맞춤(허브 `sync-engine`): orchestrator.yml. 엔진 본문은 허브 @engine-stable.
 
@@ -91,9 +91,4 @@ _마지막 갱신: 2026-12-18 (카드 문자 수신·카드 명세서 반영)_
 - 보안·공개 저장소: 실데이터·운영 주소·키 금지, 운영 DB 접근 금지.
 
 ## 다음 할 일
-1. 8단계(배포 분리): **완료(2026-11-25).** 운영 DB에 마이그레이션 4→5 적용·정의/권한 확인 통과(supabase/README.md·docs/DEPLOY.md 에 운영 적용 기록 반영), 백필 표 없음, BACKFILL_APPLY_ENABLED 없음, 운영 Vercel(private-dashboard 프로젝트)을 새 저장소 main 에 연결해 배포. 배포 후 확인 통과: 무로그인 / → 로그인, 탭 6개(구조 포함), 메모 저장, 피클AI v1 수집 200·upserted ≥ 1. check-env --compare 는 개발 Vercel 프로젝트가 없어 생략. 이제 main 반영이 곧 운영 배포다.
-2. 9단계(피클AI 전환): **완료(2026-11-25).** 피클AI가 v2 본문으로 전송(별도 /api/sync-runs 보고 끔), 첫 v2 수신(transactions) 200·idempotent false·upserted = 항목 수·run success 확인. 다른 dataset 의 첫 v2 는 2026-11-25 사용자의 전체 갱신으로 확인했다(transactions 외 모든 dataset 200·run success, 이어 transactions 도 200·run success). 서버의 v1·/api/sync-runs 는 12단계에서 제거했다(활성 dataset 모두 v2 확인 후).
-3. 10단계(옛 저장소 정리): **완료(2026-11-25).** 사용자가 private_dashboard 저장소를 삭제했다.
-4. 11단계(디자인): **완료(2026-11-25).** #104 로 화이트·블루 새 디자인을 반영했고, Run #119 에서 사양 대조표(`docs/DESIGN_V2.md`)로 통합 검수·보완, 옛 테마 CSS 정리(셸 className `shell uiV2 uiTheme`, demoBanner·orbit·marine·refined 등 삭제), 커밋별 화면 비교 도구(`npm run screens:ref`·`npm run screens:compare`·`node scripts/screens/verify-same.mjs`)를 만들었다. 옛 CSS 정리 전후 화면 비교 통과.
-5. 12단계(정리): 완료(2026-11-25)
-→ 1~12단계가 모두 끝나 자동 모드의 다음 계획은 **쓰지 않는다**. 남은 일은 사용자와 정할 때만 한다.
+1~12단계는 모두 끝났다(2026-11-25). 다음 일은 사용자가 정한다.
