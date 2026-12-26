@@ -435,49 +435,6 @@
         "children": []
        }
       ]
-     },
-     {
-      "tag": "button",
-      "className": "",
-      "children": [
-       {
-        "tag": "span",
-        "className": "navicon",
-        "children": [
-         {
-          "tag": "svg",
-          "className": "archNavIcon",
-          "children": [
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "path",
-            "className": "",
-            "children": []
-           }
-          ]
-         }
-        ]
-       },
-       {
-        "tag": "span",
-        "className": "",
-        "children": []
-       }
-      ]
      }
     ]
    }
@@ -2608,49 +2565,6 @@
         "children": []
        }
       ]
-     },
-     {
-      "tag": "button",
-      "className": "",
-      "children": [
-       {
-        "tag": "span",
-        "className": "navicon",
-        "children": [
-         {
-          "tag": "svg",
-          "className": "archNavIcon",
-          "children": [
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "path",
-            "className": "",
-            "children": []
-           }
-          ]
-         }
-        ]
-       },
-       {
-        "tag": "span",
-        "className": "",
-        "children": []
-       }
-      ]
      }
     ]
    }
@@ -2990,49 +2904,6 @@
           "tag": "svg",
           "className": "",
           "children": [
-           {
-            "tag": "path",
-            "className": "",
-            "children": []
-           }
-          ]
-         }
-        ]
-       },
-       {
-        "tag": "span",
-        "className": "",
-        "children": []
-       }
-      ]
-     },
-     {
-      "tag": "button",
-      "className": "",
-      "children": [
-       {
-        "tag": "span",
-        "className": "navicon",
-        "children": [
-         {
-          "tag": "svg",
-          "className": "archNavIcon",
-          "children": [
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
            {
             "tag": "path",
             "className": "",
@@ -3461,49 +3332,6 @@
           "tag": "svg",
           "className": "",
           "children": [
-           {
-            "tag": "path",
-            "className": "",
-            "children": []
-           }
-          ]
-         }
-        ]
-       },
-       {
-        "tag": "span",
-        "className": "",
-        "children": []
-       }
-      ]
-     },
-     {
-      "tag": "button",
-      "className": "",
-      "children": [
-       {
-        "tag": "span",
-        "className": "navicon",
-        "children": [
-         {
-          "tag": "svg",
-          "className": "archNavIcon",
-          "children": [
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
            {
             "tag": "path",
             "className": "",
@@ -4713,49 +4541,6 @@
           "tag": "svg",
           "className": "",
           "children": [
-           {
-            "tag": "path",
-            "className": "",
-            "children": []
-           }
-          ]
-         }
-        ]
-       },
-       {
-        "tag": "span",
-        "className": "",
-        "children": []
-       }
-      ]
-     },
-     {
-      "tag": "button",
-      "className": "",
-      "children": [
-       {
-        "tag": "span",
-        "className": "navicon",
-        "children": [
-         {
-          "tag": "svg",
-          "className": "archNavIcon",
-          "children": [
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
-           {
-            "tag": "rect",
-            "className": "",
-            "children": []
-           },
            {
             "tag": "path",
             "className": "",

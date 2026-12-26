@@ -268,7 +268,7 @@ a{color:#afc6ff}
 .dailyTransaction small{font-size:11px;color:#8fa3bd;overflow-wrap:anywhere}
 .dailyTransaction>strong{white-space:nowrap}
 .dailyDetailsEmpty{text-align:center;padding:18px 6px;color:#8598b3;font-size:12px;border:1px dashed #36465e;border-radius:12px}
-.shell{  --muted:#9cabbe; --accent:#bfd1ff; padding:26px 20px 120px; background:radial-gradient(ellipse 460px 260px at 100% -40px,rgba(93,127,192,.13),transparent 74%); letter-spacing:-.015em;}
+.shell{  --accent:#bfd1ff; padding:26px 20px 120px; background:radial-gradient(ellipse 460px 260px at 100% -40px,rgba(93,127,192,.13),transparent 74%); letter-spacing:-.015em;}
 .shell .top{align-items:center;margin-bottom:27px;gap:12px}
 .shell .topIdentity{min-width:0}
 .shell .brand{display:inline-flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.16em;color:#a1b7dc;font-weight:800}
@@ -422,7 +422,7 @@ html:has(.shell),body:has(.shell){background:#101722;}
 @media(prefers-reduced-motion:reduce){.shell .refreshButton.refreshing span{animation:none}
 }
 html:has(.shell),body:has(.shell){background:#f3f1e9; color:#192521;}
-.shell{--card:#fffef9;--ink:#192521;--muted:#6c7771;--accent:#d6ef82;--deep:#243a32; max-width:690px; padding:24px 22px 133px; background:transparent; color:var(--ink); font-family:Inter,system-ui,-apple-system,'Pretendard',sans-serif;}
+.shell{--card:#fffef9;--ink:#192521;--accent:#d6ef82; max-width:690px; padding:24px 22px 133px; background:transparent; color:var(--ink); font-family:Inter,system-ui,-apple-system,'Pretendard',sans-serif;}
 .shell .top{position:relative; border-bottom:2px solid #222c27; padding-bottom:25px; margin-bottom:26px; align-items:flex-end;}
 .shell .brand{font-size:10px; color:#4d6156; letter-spacing:.16em; gap:5px;}
 .shell .brandMark{width:26px;height:26px; display:inline-grid; place-items:center; border-radius:50%; background:#243a32; color:#ddf7a1; font-size:17px; margin-right:4px;}
@@ -701,42 +701,4 @@ html:has(.shell),body:has(.shell){background:#f3f1e9; color:#192521;}
 .shell .dailyInstallmentTotal{color:#788b7a;font-size:11px;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
 .shell .bottom{padding-left:4px;padding-right:4px}
 .shell .bottom button{padding:8px 1px}
-.shell .archNavIcon{display:block;width:22px;height:22px}
-.shell .archScreen{min-width:0}
-.shell .archSection{margin:19px 0}
-.shell .archHead{padding:0 2px}
-.shell .archKicker{display:block;color:#7b8a7f;font-size:11px;font-weight:650;letter-spacing:.04em;font-variant-numeric:tabular-nums}
-.shell h2.archTitle{margin:4px 0 0;font-size:17px;line-height:1.35}
-.shell .panel.archBody{margin:10px 0 0;min-width:0;overflow:hidden}
-.shell .archLines p{margin:0;color:#334b39;font-size:13px;line-height:1.6}
-.shell .archLines p+p{margin-top:6px}
-.shell .archFigure{margin:0}
-.shell .archSvg{display:block;width:100%;height:auto;max-width:100%}
-.shell .archBox rect{fill:var(--card);stroke:#b9c4b6;stroke-width:1}
-.shell .archBox.accent rect{fill:var(--accent);stroke:#7c9654}
-.shell .archBox.deep rect{fill:var(--deep);stroke:var(--deep)}
-.shell .archBox text{fill:var(--ink)}
-.shell .archBox.deep text{fill:#f1f7e6}
-.shell .archBoxMain{font-size:11.5px;font-weight:750}
-.shell .archBoxSub{font-size:10px;opacity:.82}
-.shell .archColLabel{fill:var(--muted);font-size:10px;font-weight:650}
-.shell .archArrow{stroke:#5f7460;stroke-width:1.4}
-.shell .archArrowHead{fill:#5f7460}
-.shell .archLegend{margin-top:10px;color:var(--muted);font-size:11px;line-height:1.5}
-.shell .archTable{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;font-size:12px;line-height:1.45}
-.shell .archTable+.archTable{margin-top:16px}
-.shell .archTable thead th{color:var(--muted);font-size:10.5px;font-weight:600;padding:0 6px 7px 0;border-bottom:1px solid #cad6c8}
-.shell .archTable tbody th,.shell .archTable td{padding:8px 6px 8px 0;border-bottom:1px solid #e1e7dd;overflow-wrap:anywhere;vertical-align:top}
-.shell .archTable tbody th{font-weight:750;color:#1f3027}
-.shell .archTable td{color:#334b39}
-.shell .archTable tbody tr:last-child>*{border-bottom:0}
-.shell .archTable code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;font-weight:700}
-.shell .archMethods{display:block;color:var(--muted);font-size:10px;font-weight:500}
-.shell .archTag{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:6px;background:#eef3e6;border:1px solid #cfdcc5;color:#47694a;font-size:10px;font-weight:650;white-space:nowrap}
-.shell .archNote{color:var(--muted);font-size:11px;line-height:1.5}
-.shell p.archNote{margin:12px 0 0}
-.shell .archFigure+.archTable{margin-top:16px}
-.shell .archTargetTable{font-size:11.5px;word-break:keep-all}
-.shell .archTargetTable th:first-child{width:22%}
-.shell .archTargetTable th:last-child,.shell .archTargetTable td:last-child{width:18%}
 

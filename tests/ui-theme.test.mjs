@@ -23,7 +23,6 @@ test('bottom nav buttons use svg icons and the shell has no symbol glyphs',()=>{
  assert.doesNotMatch(shell,/[⌂▤▣✦◷]/);
  assert.match(shell,/<nav className="bottom">\{tabs\.map\(\(\[id,label\]\)=><button[^]*<NavIcon id=\{id\}\/>/);
  const fn=shell.match(/function NavIcon[^\n]*/)[0];
- assert.match(fn,/<ArchitectureIcon\/>/);
  assert.match(fn,/<svg /);
  for(const id of ['home','finance','news','benefits','journal']) assert.match(shell,new RegExp(`\\s${id}:'M`));
 });
@@ -66,13 +65,9 @@ test('old !important colors (delta, saved memo) are overridden with theme colors
  assert.match(css,/\.dailyTransaction \.savedMemo\{color:var\(--ui-accent-dark\)!important\}/);
 });
 
-test('header line and brand mark use theme colors, architecture tab uses theme palette',()=>{
+test('header line and brand mark use theme colors',()=>{
  assert.match(css,/\.shell\.uiV2 \.top\{[^}]*border-bottom:1px solid var\(--ui-border\)/);
  assert.match(css,/\.shell\.uiV2 \.brandMark\{[^}]*background:none/);
- assert.match(css,/\.archBox rect\{fill:#fff;stroke:var\(--ui-border\)\}/);
- assert.match(css,/\.archBox\.accent rect\{fill:var\(--ui-accent\)/);
- assert.match(css,/\.archBox\.deep rect\{fill:var\(--ui-text\)/);
- assert.match(css,/\.archKicker\{color:var\(--ui-faint\)\}/);
 });
 
 function walkFiles(dir,pred,out=[]){
