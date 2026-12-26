@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {z} from 'zod';
 import {adminDb,serverDb} from '@/lib/supabase-server';
 import {itemPatchSchema} from '@/lib/items-schema';
-import {WRITE_UNVERIFIED,isArchivedTaskResult,isCreatedTaskResult,isMemoWriteResult,isStatusWriteResult} from '@/lib/items-write';
+import {WRITE_UNVERIFIED,isArchivedTaskResult,isCreatedTaskResult,isMemoWriteResult,isStatusWriteResult,writeMemoDone} from '@/lib/items-write';
 
 export async function PATCH(req:NextRequest){
  const db=await serverDb();
@@ -13,6 +13,15 @@ export async function PATCH(req:NextRequest){
  const parsed=itemPatchSchema.safeParse(json);
  if(!parsed.success)return NextResponse.json({error:'Invalid payload'},{status:400});
  const input=parsed.data;
+ if(input.action==='memo_done'){
+   // 본인 거래 한 행만. 읽은 뒤 updated_at 이 그대로일 때만 써서 동시에 저장된 메모·다른 칸을 덮어쓰지 않는다.
+   const saved=await writeMemoDone({
+     read:async()=>await db.from('dashboard_items').select('metadata,updated_at').eq('id',input.id).eq('user_id',user.id).eq('kind','transaction').maybeSingle(),
+     update:async(metadata,updatedAt)=>await db.from('dashboard_items').update({metadata}).eq('id',input.id).eq('user_id',user.id).eq('kind','transaction').eq('updated_at',updatedAt).select().maybeSingle()
+   },input.id,input.done,user.id);
+   if(!saved.ok)return NextResponse.json({error:'Memo check failed'},{status:saved.status,headers:{'Cache-Control':'no-store'}});
+   return NextResponse.json({item:saved.item});
+ }
  if(input.action==='status'){
    // 정산·할 일의 pending↔done 만. 보관된 행(삭제한 할 일)은 늦게 온 체크로 되살리지 않는다.
    const {data,error}=await db.from('dashboard_items').update({status:input.status}).eq('id',input.id).eq('user_id',user.id).in('kind',['settlement','task']).neq('status','archived').select().single();

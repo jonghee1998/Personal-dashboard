@@ -42,6 +42,12 @@ export function taskBItem() {
   return {...a, id: id(10), external_id: 'synthetic-task-b', title: '합성할일B', kind: 'task', status: 'pending', due_date: null, event_date: null, metadata: {created_manually: true}};
 }
 
+/** 메모 검색 검사에서만 더하는 합성 거래 3건('정산' 메모). 합성가맹점D(8,000원)와 함께 4건이 보인다. */
+export function memoSearchItems() {
+  return [['합성가맹점I', 40000, '2026-11-12'], ['합성가맹점J', 20000, '2026-11-11'], ['합성가맹점K', 10000, '2026-11-10']].map(([title, amount, event_date], i) =>
+    item(21 + i, {kind: 'transaction', title, amount, status: 'confirmed', category: '합성지출분류A', source: '합성카드A', event_date, metadata: {payment_type: '일시불', memo: `친구${'ABC'[i]} 정산`}}));
+}
+
 const monitoredKeys = ['transactions', 'samsungPoints', 'naverPoints', 'news'];
 
 /** isDashboardSnapshot 을 통과하는 합성 응답 {items, updates, sourceUpdates, syncHealth} */

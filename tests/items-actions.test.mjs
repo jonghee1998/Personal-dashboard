@@ -1,7 +1,7 @@
 // lib/items-actions.ts: 모의 fetchFn·기록용 setter 로 네 처리 함수를 실행한다. 값은 모두 가짜다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runChangeStatus, runAddTask, runRemoveTask, runSaveMemo} from '../lib/items-actions.ts';
+import {keepMemoDone, runChangeStatus, runAddTask, runCheckMemo, runRemoveTask, runSaveMemo} from '../lib/items-actions.ts';
 
 const A = '00000000-0000-4000-8000-0000000000a1';
 const B = '00000000-0000-4000-8000-0000000000b2';
@@ -457,4 +457,33 @@ test('순서: 중간에 busy 가 실패한 행만 되돌린다(낙관값 유지 
   e.f.pending[1].reject(new Error('fail')); await pb;
   assert.equal(statusOf(e.s.get(), B), 'pending');
   assert.equal(statusOf(e.s.get(), A), 'done');
+});
+
+// ---- 메모 검색 완료 체크 ----
+test('runCheckMemo: 누르자마자 켜지고, 저장 중 또 눌러도 요청 1번, 문자에서 이어받은 메모는 화면에 남는다', async () => {
+  const f = controlled(), e = changeEnv([txRow({metadata: {memo: '친구A 정산'}})], f);
+  const first = runCheckMemo(e.d, e.s.get()[0], true);
+  assert.deepEqual(e.s.get()[0].metadata, {memo: '친구A 정산', memo_done: true});
+  await runCheckMemo(e.d, e.s.get()[0], false);
+  assert.equal(f.calls(), 1);
+  f.pending[0].resolve(okRes({item: txRow({metadata: {memo_done: true}})})); // DB 행에는 메모가 없다
+  await first;
+  assert.deepEqual(e.s.get()[0].metadata, {memo: '친구A 정산', memo_done: true});
+  assert.deepEqual([e.errors.at(-1), e.inFlight.size], ['', 0]);
+});
+
+test('runCheckMemo: 오류·다른 응답이면 누르기 전 모습과 오류 문구', async () => {
+  const fails = [...commonFails, ...httpFails({item: txRow({metadata: {memo_done: true}})}), ['다른 값', okFetch({item: txRow({metadata: {memo_done: false}})})], ['다른 id', okFetch({item: txRow({id: B, metadata: {memo_done: true}})})]];
+  for (const [name, f] of fails) for (const metadata of [{memo: '합성메모'}, {memo: '합성메모', memo_done: false}]) {
+    const e = changeEnv([txRow({metadata})], f);
+    await runCheckMemo(e.d, e.s.get()[0], true);
+    assert.deepEqual(e.s.get()[0].metadata, metadata, name);
+    assert.equal(e.errors.at(-1), '완료 체크를 저장하지 못했습니다. 다시 시도해 주세요.', name);
+    assert.equal(e.inFlight.size, 0, name);
+  }
+});
+
+test('메모를 고쳐도 화면의 완료 체크가 남는다', () => {
+  assert.deepEqual(keepMemoDone({memo: '친구A 정산', memo_done: true}, {memo: '친구A 정산 끝'}), {memo: '친구A 정산 끝', memo_done: true});
+  assert.deepEqual(keepMemoDone({memo: '친구A 정산'}, {memo: '친구A 정산 끝'}), {memo: '친구A 정산 끝'});
 });

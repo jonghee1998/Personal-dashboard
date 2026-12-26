@@ -217,6 +217,14 @@ test('문자 거래에 쓴 메모는 짝지은 피클AI 거래에 메모가 없�
  assert.equal(kept.metadata.memo,'원래메모');
 });
 
+test('체크한 문자 거래가 피클AI 거래와 합쳐져도 체크가 남고, 피클AI 거래에 저장한 켬·끔이 먼저다',()=>{
+ const s=smsRow(KAKAO);s.metadata={...s.metadata,memo:'친구A 정산',memo_done:true};
+ const merged=own=>mergeCardSmsTransactions([s,ledger(1,{metadata:{source_system:'samsungcard',as_of:'2026-12-08T22:00:00+09:00',...own}})])[0].metadata;
+ assert.equal(merged({}).memo,'친구A 정산');assert.equal(merged({}).memo_done,true);
+ assert.equal(merged({memo:'친구B 정산'}).memo_done,true);
+ assert.equal(merged({memo_done:false}).memo_done,false);
+});
+
 test('다른 종류 항목과 문자 거래가 없을 때는 그대로 둔다',()=>{
  const items=[ledger(1),{id:'N',kind:'news',title:'뉴스',metadata:{}}];
  assert.deepEqual(mergeCardSmsTransactions(items),items);

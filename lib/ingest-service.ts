@@ -111,13 +111,16 @@ export function isValidRunRecord(r:unknown,runKey:{run_id:string;dataset:string;
 // - status 키가 있으면 v1 과 같은 정규화·완료/보관 유지 규칙. 명시적 archived·deleted 이고 기존 행이 있으면 기존 업무 필드를 복사하고
 //   metadata 는 기존 metadata → 정규화한 요청 metadata → 기존 거래 memo 순으로 합친다.
 // - status 키가 없으면 status 를 넣지 않고, metadata 는 받은 metadata 에 기존 행의 dashboard_deleted·subscription_status 를 합친다.
-// - 모든 경우 기존 거래 memo(문자열이면)를 마지막에 합친다.
+// - 모든 경우 기존 거래 memo(문자열이면)와 완료 체크 memo_done(true·false 면)을 마지막에 합친다.
 export function buildRowsV2(rawItems:Record<string,unknown>[],items:IngestItem[],current:Map<string,Row>,userId:string):Row[]{
  return items.map((x,i)=>{
   const raw=rawItems[i]??{};
   const prior=current.get(key(x));
   const prevMeta:Record<string,unknown>=isObj(prior?.metadata)?prior.metadata:{};
-  const keepMemo=x.kind==='transaction'&&typeof prevMeta.memo==='string'?{memo:prevMeta.memo}:{};
+  const keepMemo=x.kind==='transaction'?{
+   ...(typeof prevMeta.memo==='string'?{memo:prevMeta.memo}:{}),
+   ...(typeof prevMeta.memo_done==='boolean'?{memo_done:prevMeta.memo_done}:{}),
+  }:{};
   const row:Row={};
   for(const k of Object.keys(raw))if(k!=='status'&&k!=='metadata')row[k]=(x as Row)[k];
   if(has(raw,'status')){

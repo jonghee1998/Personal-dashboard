@@ -5,6 +5,7 @@
 //     모든 후보 쌍을 점수(시각 차이, 같은 가맹점(card-cancel.ts sameMerchant)) 순으로 1:1 배정, 동점은 문자 승인 시각·문자 as_of·문자 id·원장 id·원장 시각·제목·메모·행 내용 순(입력 순서와 상관없음).
 //  2) 짝이 없어도 승인 시각이 피클AI 거래의 마지막 원본 시각(as_of) 이전이면 숨긴다 — 그 시점까지는 피클AI 장부가 기준이다.
 //  3) 숨긴 문자 거래에 메모가 있고 짝지은 피클AI 거래에 메모가 없으면 화면에서 그 메모를 보여 준다.
+//     문자 거래의 완료 체크(memo_done)도 피클AI 거래에 따로 저장한 값(true·false)이 없으면 이어받는다.
 //  4) 피클AI 명세서 줄(청구 기준, card-bill.ts)은 승인이 아니므로 짝짓기·as_of 기준에 쓰지 않는다.
 // 이 파일은 next/* 를 import 하지 않는다(tests 가 직접 import).
 import {CARD_SMS_SOURCE} from './card-sms.ts';
@@ -44,6 +45,7 @@ export function mergeCardSmsTransactions<T extends Tx>(items:readonly T[]):T[]{
  const usedLedger=new Set<T>();
  const hidden=new Set<T>();
  const memoFor=new Map<T,string>();
+ const doneFor=new Map<T,boolean>();
  // 모든 후보 쌍(같은 날·같은 금액)을 만들고 점수·동점 키 순으로 정렬해 앞에서부터 1:1 로 확정한다(입력 순서와 상관없음).
  type Pair={s:T;l:T;score:number;keys:string[]};
  const pairs:Pair[]=[];
@@ -75,6 +77,8 @@ export function mergeCardSmsTransactions<T extends Tx>(items:readonly T[]):T[]{
   usedSms.add(s);usedLedger.add(l);hidden.add(s);
   const smsMemo=meta(s).memo;
   if(typeof smsMemo==='string'&&smsMemo.trim()&&!(typeof meta(l).memo==='string'&&String(meta(l).memo).trim()))memoFor.set(l,smsMemo);
+  const smsDone=meta(s).memo_done;
+  if(typeof smsDone==='boolean'&&typeof meta(l).memo_done!=='boolean')doneFor.set(l,smsDone);
  }
  for(const s of sms){
   if(usedSms.has(s))continue;
@@ -82,7 +86,8 @@ export function mergeCardSmsTransactions<T extends Tx>(items:readonly T[]):T[]{
   if(cutoff!==null&&Number.isFinite(at)&&at<=cutoff)hidden.add(s);
  }
  return items.filter(x=>!hidden.has(x)).map(x=>{
-  const memo=memoFor.get(x);
-  return memo===undefined?x:{...x,metadata:{...meta(x),memo}};
+  const memo=memoFor.get(x),done=doneFor.get(x);
+  return memo===undefined&&done===undefined?x
+   :{...x,metadata:{...meta(x),...(memo===undefined?{}:{memo}),...(done===undefined?{}:{memo_done:done})}};
  });
 }

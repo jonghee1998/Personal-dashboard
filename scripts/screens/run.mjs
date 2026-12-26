@@ -14,7 +14,7 @@ import {checkApiAuth, fakeAppEnv, startFakeSupabase, validSessionCookie} from '.
 import {checkApiLogs} from './api-log.mjs';
 import {checkApiIngest} from './api-ingest.mjs';
 import {checkApiItems} from './api-items.mjs';
-import {dashboardSnapshot, FIXTURE_DAY, FIXTURE_NEWS_CATEGORY, FIXTURE_NEWS_CATEGORY_B, FIXTURE_NOW, FIXTURE_PREVIOUS_DAY, FIXTURE_TEXT, taskBItem} from './dashboard-fixture.mjs';
+import {dashboardSnapshot, FIXTURE_DAY, FIXTURE_NEWS_CATEGORY, FIXTURE_NEWS_CATEGORY_B, FIXTURE_NOW, FIXTURE_PREVIOUS_DAY, FIXTURE_TEXT, memoSearchItems, taskBItem} from './dashboard-fixture.mjs';
 import {firstDomDifference} from './dom-skeleton.mjs';
 import {annotateCardCancellations} from '../../lib/card-cancel.ts';
 
@@ -549,14 +549,37 @@ async function checkTabInteractions(browser) {
     await expect(undated.getByRole('textbox')).toBeEditable();
   });
 
-  await run('금융 메모 검색 결과에서 지난달 20일 선택', async page => {
+  // 완료 체크 응답: 실제 서버처럼 그 거래의 metadata.memo_done 만 바뀐 행을 돌려준다.
+  const memoRows = [...memoSearchItems(), ...dashboardSnapshot().items];
+  const memoDashboard = route => route.fulfill(json(200, {...dashboardSnapshot(), items: memoRows}));
+  const saveDone = (route, {body}) => {
+    const row = memoRows.find(x => x.id === body?.id);
+    return route.fulfill(row && body.action === 'memo_done' ? json(200, {item: {...row, metadata: {...row.metadata, memo_done: body.done}}}) : json(500, {}));
+  };
+  await boundary(browser, '금융 메모 검색 완료 체크·풀기, 결과에서 지난달 20일 선택', {dashboard: memoDashboard, items: saveDone}, async (page, log) => {
+    const errs = await openDashboard(page);
+    if (errs.length) return errs;
     await clickTab(page, '금융');
     const section = page.locator('.financeMemoSearch');
     await section.getByRole('searchbox', {name: '메모 검색'}).fill('정산');
-    await expect(section.getByRole('status')).toHaveText('"정산" 메모 1건 · 합계 8,000원');
+    const names = section.locator('.financeTransactionRow > :nth-child(2) > strong');
+    const before = ['합성가맹점I', '합성가맹점J', '합성가맹점K', FIXTURE_TEXT.previousMerchant];
+    await expect(section.getByRole('status')).toHaveText('"정산" 메모 4건 중 4건 남음 · 남은 금액 78,000원'); // pii-allow 합성 금액
+    await expect(names).toHaveText(before);
     const result = section.getByRole('button', {name: /합성정산메모B 정산/});
     await expect(result).toBeVisible();
     await captureFinanceState(page, 'finance-memo-search-390.png');
+    const check = section.getByRole('checkbox', {name: '합성가맹점J 완료 체크', exact: true});
+    await check.click();
+    await expect(section.getByRole('status')).toHaveText('"정산" 메모 4건 중 3건 남음 · 남은 금액 58,000원'); // pii-allow 합성 금액
+    await expect(names).toHaveText(['합성가맹점I', '합성가맹점K', FIXTURE_TEXT.previousMerchant, '합성가맹점J']);
+    await expect(check).toBeChecked();
+    await expect(check).not.toHaveAttribute('aria-busy');
+    await captureFinanceState(page, 'finance-memo-search-done-390.png');
+    await check.click();
+    await expect(section.getByRole('status')).toHaveText('"정산" 메모 4건 중 4건 남음 · 남은 금액 78,000원'); // pii-allow 합성 금액
+    await expect(names).toHaveText(before);
+    expect(log.map(x => x.body.done)).toEqual([true, false]);
     await result.click();
     await expect(page.locator('.dailyMonthNav strong')).toHaveText('2026.10');
     await expect(financeDay(page, FIXTURE_PREVIOUS_DAY)).toHaveAttribute('aria-pressed', 'true');
@@ -565,6 +588,28 @@ async function checkTabInteractions(browser) {
     const row = section.locator('.financeTransaction', {hasText: FIXTURE_TEXT.previousMerchant});
     await memoButton(row, FIXTURE_TEXT.previousMerchant, '수정').click();
     await expect(row.getByRole('textbox')).toHaveValue('합성정산메모B 정산');
+    return [];
+  });
+
+  const doneGate = gate();
+  await boundary(browser, '금융 완료 체크 저장 중 또 눌러도 PATCH 1번, 500 → 되돌림·오류', {dashboard: memoDashboard, items: async route => { await doneGate.wait; await route.fulfill(json(500, {error: '합성 오류'})); }}, async (page, log) => {
+    const errs = await openDashboard(page);
+    if (errs.length) return errs;
+    await clickTab(page, '금융');
+    const section = page.locator('.financeMemoSearch');
+    await section.getByRole('button', {name: '정산', exact: true}).click();
+    const check = section.getByRole('checkbox', {name: '합성가맹점J 완료 체크', exact: true});
+    await check.click();
+    await expect(check).toBeChecked();
+    await check.click();
+    await expect(check).toBeChecked();
+    doneGate.open();
+    await expect(errorBox(page)).toContainText('완료 체크를 저장하지 못했습니다. 다시 시도해 주세요.');
+    await expect(check).not.toBeChecked();
+    await expect(section.locator('.financeTransaction').nth(1)).toContainText('합성가맹점J');
+    await expect(section.getByRole('status')).toHaveText('"정산" 메모 4건 중 4건 남음 · 남은 금액 78,000원'); // pii-allow 합성 금액
+    expect(log.length).toBe(1);
+    return [];
   });
 
   await run('금융 메모 초안 유지', async page => {

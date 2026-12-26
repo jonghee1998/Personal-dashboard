@@ -3,7 +3,7 @@
 // 화면 상태(탭·폼·초안·펼침)는 셸이 갖고, 이 훅은 데이터 상태와 동작만 갖는다.
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {browserDb} from '@/lib/supabase';
-import {runAddTask,runChangeStatus,runRemoveTask,runSaveMemo} from '@/lib/items-actions';
+import {keepMemoDone,runAddTask,runChangeStatus,runCheckMemo,runRemoveTask,runSaveMemo} from '@/lib/items-actions';
 import {isDashboardSnapshot} from '@/lib/dashboard-freshness';
 import {appendUnique,createReadGuard} from '@/lib/dashboard-read-guard';
 import type {SyncHealth} from '@/lib/dashboard-freshness';
@@ -64,7 +64,9 @@ export function useDashboardData(){
    await runRemoveTask({...writeHooks,fetchFn:fetch,inFlight:removeInFlight,setRemoving:setTaskRemoving,archive:id=>setItems(old=>old.map(y=>y.id===id?{...y,status:'archived'}:y)),setError},x);
  };
  /** 실패하면 오류를 두고 throw 한다(호출자가 초안을 유지한다). */
- const saveMemoValue=(x:Item,value:string)=>runSaveMemo({...writeHooks,fetchFn:fetch,applyMetadata:(id,metadata)=>setItems(old=>old.map(y=>y.id===id?{...y,metadata}:y)),setError},x,value);
+ const saveMemoValue=(x:Item,value:string)=>runSaveMemo({...writeHooks,fetchFn:fetch,applyMetadata:(id,metadata)=>setItems(old=>old.map(y=>y.id===id?{...y,metadata:keepMemoDone(y.metadata,metadata)}:y)),setError},x,value);
+ /** 메모 검색의 완료 체크. 거래 id 는 상태 체크(정산·할 일) id 와 겹치지 않아 진행 중 표시를 함께 쓴다. */
+ const checkMemo=(x:Item,done:boolean)=>runCheckMemo({...writeHooks,fetchFn:fetch,inFlight:statusInFlight.current,setBusy:setStatusBusy,setItems,setError},x,done);
  const signOut=async()=>{await browserDb().auth.signOut();window.location.href='/login'};
- return {rawItems,updates,sourceUpdates,syncHealth,hasSnapshot,loading,error,statusBusy,userEmail,refreshing,refreshNotice,taskBusy,taskRemoving,refresh,manualRefresh,change,addTask,removeTask,saveMemoValue,signOut};
+ return {rawItems,updates,sourceUpdates,syncHealth,hasSnapshot,loading,error,statusBusy,userEmail,refreshing,refreshNotice,taskBusy,taskRemoving,refresh,manualRefresh,change,addTask,removeTask,saveMemoValue,checkMemo,signOut};
 }
