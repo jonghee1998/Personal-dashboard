@@ -1,6 +1,6 @@
 # 오케스트레이터 운영 매뉴얼
 
-(옮긴 날)부터 허브의 새 엔진(`engine/`)을 씁니다. 호출 파일은 `.github/workflows/orch.yml` 하나이고, 쓰는 법은 [허브 engine/README.md](https://github.com/jonghee1998/ai-orchestrator/blob/engine-live/engine/README.md)에 있습니다. 시작은 카드 Issue에 `orch:go`, 멈추기는 `orch:human`, 그만두기는 `orch:cancel`, 사진 확인은 `orch:screen-ok`입니다. 옛 엔진으로 되돌리려면 "새 엔진으로 옮김" 커밋을 되돌립니다(호출 파일·CLAUDE.md·impact-map.json·메모를 맞춰 보던 시험이 함께 돌아옵니다).
+2026-12-26부터 허브의 새 엔진(`engine/`)을 씁니다. 호출 파일은 `.github/workflows/orch.yml` 하나이고, 쓰는 법은 [허브 engine/README.md](https://github.com/jonghee1998/ai-orchestrator/blob/engine-live/engine/README.md)에 있습니다. 시작은 카드 Issue에 `orch:go`, 멈추기는 `orch:human`, 그만두기는 `orch:cancel`, 사진 확인은 `orch:screen-ok`입니다. 옛 엔진으로 되돌리려면 "새 엔진으로 옮김" 커밋을 되돌립니다(호출 파일·CLAUDE.md·impact-map.json·메모를 맞춰 보던 시험이 함께 돌아옵니다).
 
 이 저장소만의 차이: 공개 저장소라 실데이터 금지(CLAUDE.md), CI에 개인정보 검사(허브 `pii-scan`), CI `db` 잡(CI 안 PostgreSQL, 운영 DB 접근 없음).
 

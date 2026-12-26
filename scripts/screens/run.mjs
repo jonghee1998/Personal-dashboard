@@ -85,7 +85,7 @@ const clickTab = (page, label) => page.locator('nav.bottom button', {hasText: la
  * 비교용 스크린샷. 같은 코드를 두 번 찍어도 같도록 CSS 애니메이션·전환을 멈추고(animations: 'disabled')
  * 입력 커서를 숨긴다(caret: 'hide'). 시계는 sessionPage·boundaryPage 의 setFixedTime 으로 고정돼 있다.
  */
-const shot = (page, filename) => page.screenshot({path: join(SCREENS_DIR, filename), fullPage: true, animations: 'disabled', caret: 'hide'});
+const shot = (page, filename) => page.mouse.move(0, 0).then(() => page.screenshot({path: join(SCREENS_DIR, filename), fullPage: true, animations: 'disabled', caret: 'hide'}));
 const overflow = page => page.evaluate(() => ({sw: document.documentElement.scrollWidth, iw: window.innerWidth}));
 
 /** 기존 구조 탭 검사 → 문제 목록 */
