@@ -149,6 +149,9 @@ async function checkDesignSpec(page) {
     installment: 'rgb(154, 106, 30)', low: 'rgb(78, 139, 110)', mid: 'rgb(192, 138, 43)', high: 'rgb(196, 81, 58)',
     sun: 'rgb(196, 81, 58)', sat: 'rgb(59, 110, 168)', white: 'rgb(255, 255, 255)'};
   for (const [id, label] of [['home', '홈'], ['finance', '금융'], ['news', '뉴스'], ['benefits', '혜택'], ['journal', '기록']]) {
+    await clickTab(page, label);
+    const openTab = await page.locator('nav.bottom button.active').first().textContent();
+    if (!openTab?.includes(label)) { errs.push(`${id} 열린 탭이 다름: ${openTab?.trim()}`); continue; }
     const r = await page.evaluate(() => {
       const shell = document.querySelector('.shell.uiTheme');
       const bad = [];
