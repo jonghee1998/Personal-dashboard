@@ -106,6 +106,11 @@ test('운영 주소·키 모양 문자열이 없다', () => {
   assert.ok(!/eyJ/.test(doc), 'JWT 모양 문자열이 있음');
 });
 
+test('vercel.json 은 main 만 배포하고 나머지 브랜치는 배포하지 않는다', () => {
+  // 틀리면 운영 배포가 조용히 멈추거나 미리보기가 다시 쌓인다. 브랜치에서 잠깐 켠 줄은 합치기 전에 지운다.
+  assert.deepEqual(JSON.parse(read('vercel.json')).git, {deploymentEnabled: {main: true, '**': false}});
+});
+
 test('.gitignore 가 저장소 안 env 파일을 막고 .env.example 은 허용한다', () => {
   const lines = read('.gitignore').split(/\r?\n/).map((l) => l.trim());
   assert.ok(lines.includes('.env.*'));

@@ -15,7 +15,7 @@
 
 | 구분 | 개발계 | 운영계 |
 |---|---|---|
-| Vercel 프로젝트 | PR 미리보기(Preview) 배포 | main 배포(Production) |
+| Vercel 프로젝트 | PR 미리보기(Preview) 배포. 자동으로는 안 생김(`vercel.json`), 필요하면 그 브랜치의 `vercel.json`에서 그 브랜치 이름을 `true`로 켬 | main 배포(Production) |
 | Supabase 프로젝트 | 개발용. 가짜 데이터만, `supabase/seed.sql` 허용 | 운영용. 실데이터, `supabase/seed.sql` 적용 금지 |
 
 환경변수 5개(`.env.example` 의 이름):
