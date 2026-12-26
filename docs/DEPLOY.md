@@ -167,8 +167,5 @@ select f.sig, r.role, has_function_privilege(r.role, f.sig, 'execute') as can_ex
 - 8단계는 운영자가 위 (2)~(3) 을 마치고 결과(통과 여부만, 값 없이)를 기록할 때까지 진행 중(doing)이다.
 - 8단계 done 표시는 운영자가 직접 하는 수동 PR 로 한다. 이 PR 에서 함께 바꾼다:
   - `docs/roadmap.json` 의 8단계 status → `done`
-  - `lib/architecture-content.ts` 의 `targetRows` 에서 phase 가 '8단계' 인 행(DB·배포)의 now·phase(예: phase '완료')
-  - `docs/architecture.json` 의 같은 행을 똑같이
-  - `npm test` 통과 확인(`tests/architecture-content.test.mjs` 는 참조 단계가 done 인데 행이 그대로면 실패한다)
-- 9단계 done 때도 같은 방식으로 phase 가 '9단계' 인 행(수신 API·피클AI)을 `targetRows`·`architecture.json` 에서 함께 갱신한다.
+  - `npm test` 통과 확인
 - 9단계·10단계의 AI 몫(코드·테스트·문서)은 자동 모드에서 먼저 진행된다. 사람 몫(피클AI 설정 변경, private_dashboard 삭제)은 이 확인이 끝난 뒤에만 한다.

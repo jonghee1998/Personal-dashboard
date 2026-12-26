@@ -36,7 +36,7 @@ test('필수 용어가 나온다', () => {
     'ORCH_AUTO', '자동 모드', 'awaiting_merge',
     'Preview', 'Production', 'Development', '미사용', '수집기',
     'has_function_privilege', 'pg_get_functiondef', 'pg_get_constraintdef', 'commit_source', 'is_nullable', 'column_default', 'dashboard_norm_id',
-    '부분 적용', '배포 보류', 'targetRows', 'architecture.json',
+    '부분 적용', '배포 보류',
   ]) has(s);
 });
 
