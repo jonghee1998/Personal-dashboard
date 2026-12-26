@@ -274,6 +274,16 @@ test('v2 (바) 기존 거래 메모 보존, status 생략 시 행 JSON 에 statu
  assert.equal(stored.status,'pending');assert.equal(stored.metadata.memo,'기존 메모');
 });
 
+test('v2 (바) 완료 체크한 거래가 다시 들어와도 체크(켬·끔)가 남고, 체크한 적 없으면 칸이 없다',async()=>{
+ for(const [label,own] of [['켬',{memo_done:true}],['끔',{memo_done:false}],['없음',{}]])for(const status of [{},{status:'active'}]){
+  const db=fakeDb([{...tx(1),metadata:{...txMeta('apv-000001'),memo:'친구A 정산',...own}}]);
+  const out=await run(v2([tx(1,status)]),db);
+  assert.equal(out.status,200,JSON.stringify(out.body));
+  const {metadata}=db.rows.get('transaction:txn-000001');
+  assert.equal(metadata.memo,'친구A 정산',label);assert.equal(metadata.memo_done,own.memo_done,label);
+ }
+});
+
 test('v2 (바) deleted 요청 → archived + 업무 필드 유지 + dashboard_deleted true, 요청에 없던 metadata 키·memo 유지',async()=>{
  const db=fakeDb([{...tx(1),description:'기존 설명',metadata:{...strongMeta('apv-000001'),memo:'기존 메모',dashboard_deleted:false}}]);
  const item={kind:'transaction',external_id:'txn-000001',title:'합성가맹점Z',amount:1,event_date:'2026-01-01',status:'deleted',metadata:{...txMeta('apv-000001'),deletion_reason:'사용자 확인'}};

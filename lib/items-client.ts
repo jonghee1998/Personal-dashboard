@@ -1,6 +1,6 @@
 // 화면용 /api/items 호출. 성공 응답 본문도 검증하고, 실패·'모름'은 전부 throw 한다(예외를 삼키지 않고 재시도도 없다).
 // next/*·@/ 를 import 하지 않는다(tests 와 화면 훅이 함께 import).
-import {asRecord,createdTaskRowMatches,memoRowMatches,statusRowMatches} from './items-write.ts';
+import {asRecord,createdTaskRowMatches,memoDoneRowMatches,memoRowMatches,statusRowMatches} from './items-write.ts';
 
 export type CreatedTaskRow={id:string;kind:'task';title:string;description:string|null;amount:number|null;currency:string;status:string;category:string|null;source:string|null;due_date:string|null;event_date:string|null;url:string|null;metadata:Record<string,unknown>;updated_at:string};
 
@@ -45,4 +45,9 @@ export async function saveMemo(fetchFn:typeof fetch,id:string,memo:string):Promi
  const meta=asRecord(asRecord(item)?.metadata);
  if(meta===null||!memoRowMatches(item,id,memo))throw new Error('메모 저장 응답 불일치');
  return meta;
+}
+
+export async function saveMemoDone(fetchFn:typeof fetch,id:string,done:boolean):Promise<void>{
+ const data=await call(fetchFn,'PATCH',{action:'memo_done',id,done});
+ if(!memoDoneRowMatches(itemOf(data),id,done))throw new Error('완료 체크 저장 응답 불일치');
 }

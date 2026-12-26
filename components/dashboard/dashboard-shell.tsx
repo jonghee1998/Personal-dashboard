@@ -48,7 +48,7 @@ export default function DashboardShell(){
  });
  const cancelMemo=()=>updateMemo({editingMemo:null,memoDraft:'',memoError:''});
  const setMemoDraft=(memoDraft:string)=>updateMemo({...latestMemo.current,memoDraft});
- const {rawItems,updates,sourceUpdates,syncHealth,hasSnapshot,loading,error,statusBusy,userEmail,refreshing,refreshNotice,taskBusy,taskRemoving,manualRefresh,change,addTask:addTaskTitle,removeTask,saveMemoValue,signOut}=useDashboardData();
+ const {rawItems,updates,sourceUpdates,syncHealth,hasSnapshot,loading,error,statusBusy,userEmail,refreshing,refreshNotice,taskBusy,taskRemoving,manualRefresh,change,addTask:addTaskTitle,removeTask,saveMemoValue,checkMemo,signOut}=useDashboardData();
  const items=useMemo(()=>rawItems.filter(visibleDashboardItem),[rawItems]);
  const updateTime=(key:string)=>dashboardTimestamp(updates[key]);
  const updateLabel=(key:string)=>updateTime(key)??(loading?'조회 중':'미등록');
@@ -110,7 +110,7 @@ export default function DashboardShell(){
    removeTask={removeTask} openFinance={openFinance} openNewsList={openNewsList} openNews={openNews}/>}
  {tab==='finance'&&<FinanceTab items={items} transactions={transactions}
    today={today} coverageDay={coverageDay} updateLabel={updateLabel}
-   statusBusy={statusBusy} change={change} memoEditor={memoEditor}
+   statusBusy={statusBusy} change={change} memoEditor={memoEditor} checkMemo={checkMemo}
    memoQuery={memoQuery} setMemoQuery={setMemoQuery}
    settleTab={settleTab} setSettleTab={setSettleTab}
    month={financeMonth??currentMonth} selectedDate={financeMonth===null?initialDate:financeDate} setMonth={changeFinanceMonth} selectDay={setFinanceDate}

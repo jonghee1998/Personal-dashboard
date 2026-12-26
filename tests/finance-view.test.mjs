@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   amountTier, billingCycle, categoryGroups, chartPath, cycleAmountLabel, cycleGroups, cycleSummary, dayRows, dayTotals,
-  detailRows, installmentDayAmount, installmentDayNote, installmentInfo, installmentLabel, isAggregateWithoutDetail, manwon, memoSearch,
+  detailRows, installmentDayAmount, installmentDayNote, installmentInfo, installmentLabel, isAggregateWithoutDetail, manwon, memoSearch, memoSummary,
 } from '../lib/finance-view.ts';
 
 const tx = (event_date, amount, metadata = {}) => ({
@@ -185,6 +185,16 @@ test('메모 검색은 공백과 대소문자를 무시하고 부모 금액을 �
   const rows = [match, tx(null, 30, {memo: '합성 Sample B'}), tx(null, 40)];
   assert.deepEqual(memoSearch(rows, '  sAm PlE a  '), {items: [match], total: 20});
   assert.deepEqual(memoSearch(rows, ' \t '), {items: [], total: 0});
+});
+
+test('메모 검색 완료 체크: 끝난 거래는 아래로, 남은 건수·금액만 세고, 0건이면 합계 0원', () => {
+  const rows = [40000, 20000, 10000, 8000].map(amount => tx('2026-11-12', amount, {memo: '친구A 정산'}));
+  const show = list => { const {items} = memoSearch(list, '정산'); return [memoSummary(' 정산 ', items), items.map(x => x.amount)]; };
+  assert.deepEqual(show(rows), ['"정산" 메모 4건 중 4건 남음 · 남은 금액 78,000원', [40000, 20000, 10000, 8000]]); // pii-allow 합성 금액
+  const check = done => rows.map((x, i) => i === 1 ? {...x, metadata: {...x.metadata, memo_done: done}} : x);
+  assert.deepEqual(show(check(true)), ['"정산" 메모 4건 중 3건 남음 · 남은 금액 58,000원', [40000, 10000, 8000, 20000]]); // pii-allow 합성 금액
+  assert.deepEqual(show(check(false)), show(rows));
+  assert.deepEqual(show([]), ['"정산" 메모 0건 · 합계 0원', []]);
 });
 
 test('차트 경로는 증가하는 x와 영역 안의 y를 사용', () => {

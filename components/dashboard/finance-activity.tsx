@@ -1,6 +1,6 @@
 import {useState} from 'react';
-import {ChevronDown,Search} from 'lucide-react';
-import {categoryGroups,cycleAmountLabel,cycleBasisNote,cycleGroups,detailRows,installmentLabel,isAggregateWithoutDetail,koreanDate,memoSearch} from '@/lib/finance-view';
+import {Check,ChevronDown,Search} from 'lucide-react';
+import {categoryGroups,cycleAmountLabel,cycleBasisNote,cycleGroups,detailRows,installmentLabel,isAggregateWithoutDetail,isMemoDone,koreanDate,memoSearch,memoSummary} from '@/lib/finance-view';
 import {paymentTime} from '@/lib/transaction-time';
 import {cancelNote} from '@/lib/card-cancel';
 import type {MemoEditorProps,MemoPlace} from './finance-tab';
@@ -12,11 +12,14 @@ export const won=(amount:number|null)=>amount===null?'미확인':amount.toLocale
 const PAGE_SIZE=8;
 const memoText=(item:Item)=>typeof item.metadata.memo==='string'?item.metadata.memo:'';
 
-function TransactionRow({item,place,editor,onSelect}:{
+function TransactionRow({item,place,editor,onSelect,onCheck,checkBusy}:{
  item:Item;
  place:Exclude<MemoPlace,'day'>;
  editor:MemoEditorProps;
  onSelect?:(date:string)=>void;
+ /** 있으면(메모 검색) 완료 체크 칸을 보인다. */
+ onCheck?:(item:Item,done:boolean)=>unknown;
+ checkBusy?:boolean;
 }){
  const memo=memoText(item);
  const editing=editor.editingMemo?.id===item.id&&editor.editingMemo.place===place;
@@ -24,9 +27,14 @@ function TransactionRow({item,place,editor,onSelect}:{
  const dateLabel=date?[date,paymentTime(item)].filter(Boolean).join(' · '):['날짜 없음',item.source].filter(Boolean).join(' · ');
  const identity=<><strong>{item.title}</strong><small>{dateLabel}</small>{memo&&<small className="financeSavedMemo">{memo}</small>}</>;
  const details=place==='category'?detailRows(item):[];
+ const done=onCheck!==undefined&&isMemoDone(item);
 
- return <article className="financeTransaction">
+ return <article className={'financeTransaction'+(done?' memoDone':'')}>
    <div className="financeTransactionRow">
+     {onCheck&&<button type="button" role="checkbox" className={'check'+(done?' checked':'')} aria-checked={done}
+       aria-busy={checkBusy||undefined} aria-label={item.title+' 완료 체크'} onClick={()=>void onCheck(item,!done)}>
+       {done&&<Check size={14} aria-hidden="true"/>}
+     </button>}
      {onSelect&&date
        ? <button type="button" className="financeSearchResult" onClick={()=>onSelect(date)}>{identity}</button>
        : <div className="financeTransactionIdentity">{identity}</div>}
@@ -108,6 +116,8 @@ type Props={
  transactions:Item[];
  cycles:ReturnType<typeof cycleGroups<Item>>;
  editor:MemoEditorProps;
+ checkMemo:(item:Item,done:boolean)=>unknown;
+ checkBusy:readonly string[];
  query:string;
  setQuery:(query:string)=>void;
  onSelect:(date:string)=>void;
@@ -117,7 +127,7 @@ type Props={
  toggleMoreCategory:(category:string)=>void;
 };
 
-export default function FinanceActivity({transactions,cycles,editor,query,setQuery,onSelect,
+export default function FinanceActivity({transactions,cycles,editor,checkMemo,checkBusy,query,setQuery,onSelect,
  openCategories,toggleCategory,moreCategories,toggleMoreCategory}:Props){
  const [toggledCycles,setToggledCycles]=useState<string[]>([]);
  const [moreCycles,setMoreCycles]=useState<string[]>([]);
@@ -143,8 +153,9 @@ export default function FinanceActivity({transactions,cycles,editor,query,setQue
          aria-pressed={query===chip} onClick={()=>setQuery(query===chip?'':chip)}>{chip}</button>)}
      </div>
      {query.trim()&&<>
-       <p className="financeSearchSummary" role="status">"{query.trim()}" 메모 {result.items.length}건 · 합계 {won(result.total)}</p>
-       {result.items.map(item=><TransactionRow key={item.id} item={item} place="search" editor={editor} onSelect={onSelect}/>)}
+       <p className="financeSearchSummary" role="status">{memoSummary(query,result.items)}</p>
+       {result.items.map(item=><TransactionRow key={item.id} item={item} place="search" editor={editor} onSelect={onSelect}
+         onCheck={checkMemo} checkBusy={checkBusy.includes(item.id)}/>)}
      </>}
    </section>
 

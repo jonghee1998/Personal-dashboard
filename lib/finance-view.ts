@@ -288,12 +288,27 @@ export function amountTier(value: number) {
 
 export const manwon = (value: number) => `${Number((value / 10_000).toFixed(1))}만`;
 
+/** 메모 검색의 완료 체크. 체크한 적 없는 거래는 '남음'이다. */
+export const isMemoDone = (tx: FinanceTransaction) => tx.metadata.memo_done === true;
+
+const memoTotal = (items: readonly FinanceTransaction[]) => items.reduce((sum, item) => sum + (spendAmount(item) ?? 0), 0);
+
+/** 메모에 검색어가 있는 거래. 완료한 거래는 아래로 보내고, 같은 무리 안 순서는 그대로 둔다. */
 export function memoSearch<T extends FinanceTransaction>(transactions: readonly T[], query: string) {
   const normalize = (text: string) => text.replace(/\s+/g, '').toLowerCase();
   const needle = normalize(query);
-  const items = needle ? transactions.filter(tx => !isStatementLine(tx)).filter(({metadata}) =>
+  const found = needle ? transactions.filter(tx => !isStatementLine(tx)).filter(({metadata}) =>
     typeof metadata.memo === 'string' && normalize(metadata.memo).includes(needle)) : [];
-  return {items, total: items.reduce((sum, item) => sum + (spendAmount(item) ?? 0), 0)};
+  const items = [...found.filter(tx => !isMemoDone(tx)), ...found.filter(tx => isMemoDone(tx))];
+  return {items, total: memoTotal(items)};
+}
+
+/** 메모 검색 목록 위 문구. 찾은 것이 없으면 합계 0원, 있으면 남은 건수와 남은 금액. */
+export function memoSummary(query: string, items: readonly FinanceTransaction[]) {
+  const head = `"${query.trim()}" 메모 ${items.length}건`;
+  if (!items.length) return `${head} · 합계 0원`;
+  const left = items.filter(tx => !isMemoDone(tx));
+  return `${head} 중 ${left.length}건 남음 · 남은 금액 ${memoTotal(left).toLocaleString('ko-KR')}원`;
 }
 
 /** Pass one contiguous segment of plotted coordinates per call. */

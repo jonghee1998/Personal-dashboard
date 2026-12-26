@@ -34,6 +34,7 @@ type Props={
  statusBusy:string[];
  change:ReturnType<typeof useDashboardData>['change'];
  memoEditor:MemoEditorProps;
+ checkMemo:ReturnType<typeof useDashboardData>['checkMemo'];
  settleTab:'pending'|'done';
  setSettleTab:(tab:'pending'|'done')=>void;
  memoQuery:string;
@@ -45,7 +46,7 @@ type Props={
 };
 
 export default function FinanceTab({
- items,transactions,today,coverageDay,month,selectedDate,setMonth,selectDay,updateLabel,statusBusy,change,memoEditor,
+ items,transactions,today,coverageDay,month,selectedDate,setMonth,selectDay,updateLabel,statusBusy,change,memoEditor,checkMemo,
  settleTab,setSettleTab,memoQuery,setMemoQuery,
  openExpenseCategories,setOpenExpenseCategories,expandedExpenseCategories,setExpandedExpenseCategories
 }:Props){
@@ -101,7 +102,7 @@ export default function FinanceTab({
   </div>
   <DailySpending transactions={transactions} today={today} coverageDay={coverageDay}
     month={month} selectedDate={selectedDate} setMonth={setMonth} selectDay={selectDay} memoEditor={memoEditor}/>
-  <FinanceActivity transactions={transactions} cycles={cycles} editor={memoEditor}
+  <FinanceActivity transactions={transactions} cycles={cycles} editor={memoEditor} checkMemo={checkMemo} checkBusy={statusBusy}
     query={memoQuery} setQuery={setMemoQuery} onSelect={selectTransactionDate}
     openCategories={openExpenseCategories} moreCategories={expandedExpenseCategories}
     toggleCategory={category=>setOpenExpenseCategories(keys=>toggleCategoryKey(keys,category))}

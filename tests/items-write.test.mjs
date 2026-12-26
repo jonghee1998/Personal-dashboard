@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
   asRecord, statusRowMatches, memoRowMatches, createdTaskRowMatches,
-  isStatusWriteResult, isMemoWriteResult, isCreatedTaskResult, isArchivedTaskResult, WRITE_UNVERIFIED, sameUuid,
+  isStatusWriteResult, isMemoWriteResult, isCreatedTaskResult, isArchivedTaskResult, WRITE_UNVERIFIED, sameUuid, writeMemoDone,
 } from '../lib/items-write.ts';
 
 const USER_A = '00000000-0000-4000-8000-00000000aaa1'; // 친구A(가짜)
@@ -216,4 +216,24 @@ test('route: 기존 400·404 문구 유지', () => {
   assert.match(route, /if\(error\|\|!data\)return NextResponse\.json\(\{error:'Create failed'\},\{status:400\}\)/);
   assert.match(route, /\}catch\{return NextResponse\.json\(\{error:'Create failed'\},\{status:500\}\)\}/);
   assert.match(route, /if\(error\|\|!data\)return NextResponse\.json\(\{error:'Delete failed'\},\{status:404\}\)/);
+});
+
+test('writeMemoDone: 그사이 메모가 저장되면 다시 읽어 새 메모를 남기고, 계속 바뀌면 실패', async () => {
+  const db = (row, changes) => ({
+    row,
+    read: async () => ({data: {metadata: db1.row.metadata, updated_at: db1.row.updated_at}, error: null}),
+    update: async (metadata, updatedAt) => {
+      if (changes-- > 0) db1.row = {...db1.row, metadata: {...db1.row.metadata, memo: '친구A 새 메모'}, updated_at: `${db1.row.updated_at}x`};
+      if (db1.row.updated_at !== updatedAt) return {data: null, error: null};
+      db1.row = {...db1.row, metadata};
+      return {data: {...db1.row, updated_at: base.updated_at}, error: null};
+    },
+  });
+  let db1 = db(txRow({metadata: {memo: '친구A 정산', source_system: 'samsungcard'}}), 1);
+  assert.equal((await writeMemoDone(db1, ID, true, USER_A)).ok, true);
+  assert.deepEqual(db1.row.metadata, {memo: '친구A 새 메모', source_system: 'samsungcard', memo_done: true});
+  db1 = db(txRow(), Infinity);
+  assert.deepEqual(await writeMemoDone(db1, ID, true, USER_A), {ok: false, status: 409});
+  assert.ok(!('memo_done' in db1.row.metadata));
+  assert.deepEqual(await writeMemoDone({read: async () => ({data: null, error: null})}, ID, true, USER_A), {ok: false, status: 404});
 });
