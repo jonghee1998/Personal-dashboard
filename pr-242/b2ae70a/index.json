@@ -1,0 +1,300 @@
+{
+  "schema": 1,
+  "repo": "jonghee1998/Personal-dashboard",
+  "pr": 242,
+  "sha": "b2ae70a7d141b2b00ad7c549eadb1881dcf59c59",
+  "dir": "pr-242/b2ae70a",
+  "runId": "51116179848",
+  "publishedAt": "2026-12-22T17:02:43.194Z",
+  "files": [
+    {
+      "name": "tab-benefits-webkit-390.png",
+      "path": "pr-242/b2ae70a/tab-benefits-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "tab-benefits",
+      "bytes": 40681
+    },
+    {
+      "name": "tab-finance-webkit-390.png",
+      "path": "pr-242/b2ae70a/tab-finance-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "tab-finance",
+      "bytes": 194308
+    },
+    {
+      "name": "tab-home-webkit-390.png",
+      "path": "pr-242/b2ae70a/tab-home-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "tab-home",
+      "bytes": 46640
+    },
+    {
+      "name": "tab-journal-webkit-390.png",
+      "path": "pr-242/b2ae70a/tab-journal-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "tab-journal",
+      "bytes": 77294
+    },
+    {
+      "name": "tab-news-webkit-390.png",
+      "path": "pr-242/b2ae70a/tab-news-webkit-390.png",
+      "browser": "webkit",
+      "width": 390,
+      "route": "tab-news",
+      "bytes": 29349
+    },
+    {
+      "name": "tab-benefits-webkit-360.png",
+      "path": "pr-242/b2ae70a/tab-benefits-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "tab-benefits",
+      "bytes": 40711
+    },
+    {
+      "name": "tab-finance-webkit-360.png",
+      "path": "pr-242/b2ae70a/tab-finance-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "tab-finance",
+      "bytes": 191144
+    },
+    {
+      "name": "tab-home-webkit-360.png",
+      "path": "pr-242/b2ae70a/tab-home-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "tab-home",
+      "bytes": 46592
+    },
+    {
+      "name": "tab-journal-webkit-360.png",
+      "path": "pr-242/b2ae70a/tab-journal-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "tab-journal",
+      "bytes": 77486
+    },
+    {
+      "name": "tab-news-webkit-360.png",
+      "path": "pr-242/b2ae70a/tab-news-webkit-360.png",
+      "browser": "webkit",
+      "width": 360,
+      "route": "tab-news",
+      "bytes": 29251
+    },
+    {
+      "name": "benefits-points-open-390.png",
+      "path": "pr-242/b2ae70a/benefits-points-open-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "benefits-points-open",
+      "bytes": 36757
+    },
+    {
+      "name": "finance-cancel-390.png",
+      "path": "pr-242/b2ae70a/finance-cancel-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "finance-cancel",
+      "bytes": 199381
+    },
+    {
+      "name": "finance-memo-search-390.png",
+      "path": "pr-242/b2ae70a/finance-memo-search-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "finance-memo-search",
+      "bytes": 163381
+    },
+    {
+      "name": "finance-monthly-open-390.png",
+      "path": "pr-242/b2ae70a/finance-monthly-open-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "finance-monthly-open",
+      "bytes": 156745
+    },
+    {
+      "name": "state-finance-category-open-390.png",
+      "path": "pr-242/b2ae70a/state-finance-category-open-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "state-finance-category-open",
+      "bytes": 186712
+    },
+    {
+      "name": "state-finance-day-390.png",
+      "path": "pr-242/b2ae70a/state-finance-day-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "state-finance-day",
+      "bytes": 156745
+    },
+    {
+      "name": "state-journal-day-390.png",
+      "path": "pr-242/b2ae70a/state-journal-day-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "state-journal-day",
+      "bytes": 45496
+    },
+    {
+      "name": "state-news-detail-390.png",
+      "path": "pr-242/b2ae70a/state-news-detail-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "state-news-detail",
+      "bytes": 27349
+    },
+    {
+      "name": "tab-architecture-390.png",
+      "path": "pr-242/b2ae70a/tab-architecture-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "tab-architecture",
+      "bytes": 329724
+    },
+    {
+      "name": "tab-benefits-390.png",
+      "path": "pr-242/b2ae70a/tab-benefits-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "tab-benefits",
+      "bytes": 31245
+    },
+    {
+      "name": "tab-finance-390.png",
+      "path": "pr-242/b2ae70a/tab-finance-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "tab-finance",
+      "bytes": 155220
+    },
+    {
+      "name": "tab-home-390.png",
+      "path": "pr-242/b2ae70a/tab-home-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "tab-home",
+      "bytes": 38589
+    },
+    {
+      "name": "tab-journal-390.png",
+      "path": "pr-242/b2ae70a/tab-journal-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "tab-journal",
+      "bytes": 64936
+    },
+    {
+      "name": "tab-news-390.png",
+      "path": "pr-242/b2ae70a/tab-news-390.png",
+      "browser": "chromium",
+      "width": 390,
+      "route": "tab-news",
+      "bytes": 24306
+    },
+    {
+      "name": "tab-architecture-360.png",
+      "path": "pr-242/b2ae70a/tab-architecture-360.png",
+      "browser": "chromium",
+      "width": 360,
+      "route": "tab-architecture",
+      "bytes": 324193
+    },
+    {
+      "name": "tab-benefits-360.png",
+      "path": "pr-242/b2ae70a/tab-benefits-360.png",
+      "browser": "chromium",
+      "width": 360,
+      "route": "tab-benefits",
+      "bytes": 30817
+    },
+    {
+      "name": "tab-finance-360.png",
+      "path": "pr-242/b2ae70a/tab-finance-360.png",
+      "browser": "chromium",
+      "width": 360,
+      "route": "tab-finance",
+      "bytes": 154544
+    },
+    {
+      "name": "tab-home-360.png",
+      "path": "pr-242/b2ae70a/tab-home-360.png",
+      "browser": "chromium",
+      "width": 360,
+      "route": "tab-home",
+      "bytes": 38341
+    },
+    {
+      "name": "tab-journal-360.png",
+      "path": "pr-242/b2ae70a/tab-journal-360.png",
+      "browser": "chromium",
+      "width": 360,
+      "route": "tab-journal",
+      "bytes": 66382
+    },
+    {
+      "name": "tab-news-360.png",
+      "path": "pr-242/b2ae70a/tab-news-360.png",
+      "browser": "chromium",
+      "width": 360,
+      "route": "tab-news",
+      "bytes": 23906
+    },
+    {
+      "name": "tab-architecture-430.png",
+      "path": "pr-242/b2ae70a/tab-architecture-430.png",
+      "browser": "chromium",
+      "width": 430,
+      "route": "tab-architecture",
+      "bytes": 333062
+    },
+    {
+      "name": "tab-benefits-430.png",
+      "path": "pr-242/b2ae70a/tab-benefits-430.png",
+      "browser": "chromium",
+      "width": 430,
+      "route": "tab-benefits",
+      "bytes": 31767
+    },
+    {
+      "name": "tab-finance-430.png",
+      "path": "pr-242/b2ae70a/tab-finance-430.png",
+      "browser": "chromium",
+      "width": 430,
+      "route": "tab-finance",
+      "bytes": 155540
+    },
+    {
+      "name": "tab-home-430.png",
+      "path": "pr-242/b2ae70a/tab-home-430.png",
+      "browser": "chromium",
+      "width": 430,
+      "route": "tab-home",
+      "bytes": 39255
+    },
+    {
+      "name": "tab-journal-430.png",
+      "path": "pr-242/b2ae70a/tab-journal-430.png",
+      "browser": "chromium",
+      "width": 430,
+      "route": "tab-journal",
+      "bytes": 65539
+    },
+    {
+      "name": "tab-news-430.png",
+      "path": "pr-242/b2ae70a/tab-news-430.png",
+      "browser": "chromium",
+      "width": 430,
+      "route": "tab-news",
+      "bytes": 24560
+    }
+  ],
+  "skipped": []
+}

@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "updatedAt": "2026-12-26T02:22:06.208Z",
+  "entries": [
+    {
+      "pr": 245,
+      "sha": "cca5c084dcd1d8dc8c638580899e1d4339531440",
+      "dir": "pr-245/cca5c08",
+      "publishedAt": "2026-12-26T02:22:05.738Z",
+      "bytes": 3667710,
+      "files": 36
+    },
+    {
+      "pr": 245,
+      "sha": "0e89c55c04378689d36854585ef086c6f7fd031c",
+      "dir": "pr-245/0e89c55",
+      "publishedAt": "2026-12-26T02:16:03.793Z",
+      "bytes": 3677966,
+      "files": 36
+    },
+    {
+      "pr": 244,
+      "sha": "1db2e0c92c46e8717e04685aa8557bcc7cc65c41",
+      "dir": "pr-244/1db2e0c",
+      "publishedAt": "2026-12-22T21:24:59.659Z",
+      "bytes": 3677966,
+      "files": 36
+    },
+    {
+      "pr": 243,
+      "sha": "2696bff407ad19c17bc2e5edc0f9777f4ec14f04",
+      "dir": "pr-243/2696bff",
+      "publishedAt": "2026-12-22T21:17:24.486Z",
+      "bytes": 3677966,
+      "files": 36
+    },
+    {
+      "pr": 242,
+      "sha": "b2ae70a7d141b2b00ad7c549eadb1881dcf59c59",
+      "dir": "pr-242/b2ae70a",
+      "publishedAt": "2026-12-22T17:02:43.194Z",
+      "bytes": 3677948,
+      "files": 36
+    }
+  ]
+}
