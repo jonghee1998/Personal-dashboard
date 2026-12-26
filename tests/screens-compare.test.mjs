@@ -126,10 +126,10 @@ test('findBaseSha: 없음·하나·같은 값 여러 번·충돌·40자 아닌 �
   assert.deepEqual(findBaseSha(entry(`x 참고 BASE_SHA: ${SHA_A}`)), {none: true});
 });
 
-test('expected.mjs: 22개, tab 18 + state 4, arch- 이름 없음', () => {
-  assert.equal(EXPECTED_SCREENS.length, 22);
-  assert.equal(new Set(EXPECTED_SCREENS).size, 22);
-  for (const id of ['home', 'finance', 'news', 'benefits', 'journal', 'architecture'])
+test('expected.mjs: 19개, tab 15 + state 4, arch- 이름 없음', () => {
+  assert.equal(EXPECTED_SCREENS.length, 19);
+  assert.equal(new Set(EXPECTED_SCREENS).size, 19);
+  for (const id of ['home', 'finance', 'news', 'benefits', 'journal'])
     for (const w of [360, 390, 430]) assert.ok(EXPECTED_SCREENS.includes(`tab-${id}-${w}.png`), `${id} ${w}`);
   assert.deepEqual(EXPECTED_SCREENS.filter(n => n.startsWith('state-')).sort(),
     ['state-finance-category-open-390.png', 'state-finance-day-390.png', 'state-journal-day-390.png', 'state-news-detail-390.png']);
@@ -139,7 +139,6 @@ test('expected.mjs: 22개, tab 18 + state 4, arch- 이름 없음', () => {
 test('run.mjs: 예상 파일 이름을 모두 찍고 탭 진입 화면은 checkTabContent 보다 먼저 찍는다', () => {
   const run = readFileSync(new URL('../scripts/screens/run.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(run, /`arch-/);
-  assert.match(run, /`tab-architecture-\$\{/);
   for (const name of EXPECTED_SCREENS.filter(n => n.startsWith('state-'))) assert.ok(run.includes(`'${name}'`), name);
   const loop = run.slice(run.indexOf('for (const [id, tabLabel] of TABS) {\n        const name'));
   const click = loop.indexOf('await clickTab(page, tabLabel)');

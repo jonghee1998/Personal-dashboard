@@ -349,20 +349,3 @@ html:has(.shell.uiV2),body:has(.shell.uiV2){background:#FFFFFF;color:var(--ui-te
 .shell.uiTheme.uiV2 .calendarNoEntries{display:flex;flex-direction:column;align-items:center;padding:28px 12px;color:var(--ui-sub);font-size:14px}
 .shell.uiTheme.uiV2 .calendarDemoNote{margin:0;font-size:12px;color:var(--ui-faint);text-align:center}
 
-/* 구조 */
-.shell.uiTheme.uiV2 .archKicker{color:var(--ui-faint)}
-.shell.uiTheme.uiV2 h2.archTitle{color:var(--ui-text)}
-.shell.uiTheme.uiV2 .archLines p,.shell.uiTheme.uiV2 .archTable td{color:var(--ui-sub)}
-.shell.uiTheme.uiV2 .archTable tbody th{color:var(--ui-text)}
-.shell.uiTheme.uiV2 .archTable thead th{color:var(--ui-sub);border-bottom-color:var(--ui-border)}
-.shell.uiTheme.uiV2 .archTable tbody th,.shell.uiTheme.uiV2 .archTable td{border-bottom-color:var(--ui-line)}
-.shell.uiTheme.uiV2 .archMethods,.shell.uiTheme.uiV2 .archNote,.shell.uiTheme.uiV2 .archLegend{color:var(--ui-sub)}
-.shell.uiTheme.uiV2 .archTag{background:#fff;border-color:var(--ui-border);color:var(--ui-accent-dark)}
-.shell.uiTheme.uiV2 .archBox rect{fill:#fff;stroke:var(--ui-border)}
-.shell.uiTheme.uiV2 .archBox.accent rect{fill:var(--ui-accent);stroke:var(--ui-accent)}
-.shell.uiTheme.uiV2 .archBox.deep rect{fill:var(--ui-text);stroke:var(--ui-text)}
-.shell.uiTheme.uiV2 .archBox text{fill:var(--ui-text)}
-.shell.uiTheme.uiV2 .archBox.accent text,.shell.uiTheme.uiV2 .archBox.deep text{fill:#fff}
-.shell.uiTheme.uiV2 .archColLabel{fill:var(--ui-sub)}
-.shell.uiTheme.uiV2 .archArrow{stroke:var(--ui-faint)}
-.shell.uiTheme.uiV2 .archArrowHead{fill:var(--ui-faint)}

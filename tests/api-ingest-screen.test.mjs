@@ -620,6 +620,13 @@ test('카드 문자 실행: ctx.runs 없으면 조회는 [](순수 함수)', () 
   assert.deepEqual(getRun(cardQuery({user_id: OTHER_USER}), {runs}), {status: 200, body: []});
 });
 
+test('저장 규칙: 수신 경로는 DB 함수로만 쓰고, 중복 판정 키는 user_id·kind·external_id', () => {
+  const ingest = readFileSync(new URL('../app/api/ingest/route.ts', import.meta.url), 'utf8');
+  assert.match(ingest, /rpc\('dashboard_ingest_commit'/);
+  const commit = readFileSync(new URL('../supabase/migrations/20261124000100_ingest_support.sql', import.meta.url), 'utf8');
+  assert.match(commit, /on conflict \(user_id, kind, external_id\) do update/);
+});
+
 test('api-ingest.mjs 는 lib 를 import 하지 않는다', () => {
   const src = readFileSync(new URL('../scripts/screens/api-ingest.mjs', import.meta.url), 'utf8');
   for (const bad of ["'../../lib", '"../../lib', "'../lib", '"../lib']) assert.ok(!src.includes(bad), bad);

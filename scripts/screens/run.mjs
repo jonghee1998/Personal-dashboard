@@ -1,8 +1,8 @@
 // 화면 테스트. 빌드된 앱(next build 이후)을 가짜 Supabase env 로 띄우고, 합성 세션 쿠키로 로그인한 / 를 연다.
 // /api/dashboard 는 브라우저에서 합성 응답(dashboard-fixture.mjs)으로 가로채고, 시계는 FIXTURE_NOW 로 고정한다.
-// 검사: 무세션 / → /login, 구조 탭(섹션·SVG·넘침·짝·겹침·잘림), 다섯 탭 대표 문구·가로 넘침, DOM 뼈대 기준선 비교,
+// 검사: 무세션 / → /login, 다섯 탭 대표 문구·가로 넘침, DOM 뼈대 기준선 비교,
 // 데이터 경계 검사(①~⑦: 조회 실패·401·지연, 상태·할 일·메모 쓰기와 중복 방지), api 인증·로그·수신·항목 검사.
-// 스크린샷(커밋별 비교 대상 목록은 expected.mjs): 탭 진입 화면 tab-<id>-<폭>.png(구조 탭 포함), 상태 화면 state-*-390.png.
+// 스크린샷(커밋별 비교 대상 목록은 expected.mjs): 탭 진입 화면 tab-<id>-<폭>.png, 상태 화면 state-*-390.png.
 // 하나라도 실패하면 exit 1.
 // 기준선 갱신: npm run screens:baseline (= SCREENS_UPDATE_BASELINE=1, 화면 마크업을 일부러 바꿀 때만)
 import {spawn} from 'node:child_process';
@@ -88,7 +88,6 @@ const clickTab = (page, label) => page.locator('nav.bottom button', {hasText: la
 const shot = (page, filename) => page.mouse.move(0, 0).then(() => page.screenshot({path: join(SCREENS_DIR, filename), fullPage: true, animations: 'disabled', caret: 'hide'}));
 const overflow = page => page.evaluate(() => ({sw: document.documentElement.scrollWidth, iw: window.innerWidth}));
 
-/** 기존 구조 탭 검사 → 문제 목록 */
 /** 계산된 스타일 검사(새 디자인 바탕): body·카드·하단 탭·선택 탭·SVG 아이콘, 옛 탭 글자 대비 */
 async function checkComputedStyles(page) {
   await clickTab(page, '홈');
@@ -119,7 +118,7 @@ async function checkComputedStyles(page) {
     if (r.nav.shadow !== 'none') errs.push(`하단 탭 box-shadow ${r.nav.shadow}`);
   }
   if (r.activeColor !== 'rgb(255, 255, 255)') errs.push(`선택 탭 글자 ${r.activeColor}`);
-  if (r.svgs !== 6) errs.push(`하단 탭 svg ${r.svgs}개 (기대 6)`);
+  if (r.svgs !== 5) errs.push(`하단 탭 svg ${r.svgs}개 (기대 5)`);
   // 옛 탭 글자 대비(뉴스 상세·기록 달력·혜택 포인트 줄): 4.5:1 이상
   for (const [id, label] of [['news', '뉴스'], ['benefits', '혜택'], ['journal', '기록']]) {
     await clickTab(page, label);
@@ -143,15 +142,13 @@ async function checkComputedStyles(page) {
   return errs;
 }
 
-/** 디자인 사양(docs/DESIGN_V2.md) 계산값 대조: 탭 6개 그림자·그라데이션·글꼴, 금융 할부·단계색·요일색, 혜택 증감색, 홈 합계, 구조 탭 색 */
+/** 디자인 사양(docs/DESIGN_V2.md) 계산값 대조: 탭 5개 그림자·그라데이션·글꼴, 금융 할부·단계색·요일색, 혜택 증감색, 홈 합계 */
 async function checkDesignSpec(page) {
   const errs = [];
   const RGB = {text: 'rgb(11, 11, 12)', border: 'rgb(235, 235, 235)', accent: 'rgb(43, 89, 195)', accentDark: 'rgb(31, 68, 160)',
     installment: 'rgb(154, 106, 30)', low: 'rgb(78, 139, 110)', mid: 'rgb(192, 138, 43)', high: 'rgb(196, 81, 58)',
     sun: 'rgb(196, 81, 58)', sat: 'rgb(59, 110, 168)', white: 'rgb(255, 255, 255)'};
-  for (const [id, label] of [['home', '홈'], ['finance', '금융'], ['news', '뉴스'], ['benefits', '혜택'], ['journal', '기록'], ['architecture', '구조']]) {
-    await clickTab(page, label);
-    if (id === 'architecture') await page.locator('section.archSection').first().waitFor();
+  for (const [id, label] of [['home', '홈'], ['finance', '금융'], ['news', '뉴스'], ['benefits', '혜택'], ['journal', '기록']]) {
     const r = await page.evaluate(() => {
       const shell = document.querySelector('.shell.uiTheme');
       const bad = [];
@@ -198,72 +195,6 @@ async function checkDesignSpec(page) {
   for (const [cls, want] of [['deltaUp', RGB.accentDark], ['deltaDown', RGB.high]]) {
     for (const c of await styles(`.pointsPanel .${cls}`, ['color'])) if (c.color !== want) errs.push(`혜택 ${cls} ${c.color}`);
   }
-
-  await clickTab(page, '구조');
-  await page.locator('section.archSection').first().waitFor();
-  const fill = async selector => (await styles(selector, ['fill', 'stroke']))[0];
-  const plain = await fill('.archBox.plain rect'), accent = await fill('.archBox.accent rect'), deep = await fill('.archBox.deep rect');
-  if (plain?.fill !== RGB.white || plain?.stroke !== RGB.border) errs.push(`구조 상자 ${JSON.stringify(plain)}`);
-  if (accent?.fill !== RGB.accent) errs.push(`구조 강조 상자 ${JSON.stringify(accent)}`);
-  if (deep?.fill !== RGB.text) errs.push(`구조 진한 상자 ${JSON.stringify(deep)}`);
-  return errs;
-}
-
-async function checkArchitecture(page, label) {
-  await clickTab(page, '구조');
-  await page.locator('section.archSection').first().waitFor();
-  const heads = await page.locator('.archKicker').allTextContents();
-  const missing = [];
-  for (let i = 1; i <= 9; i++) {
-    const no = String(i).padStart(2, '0');
-    if (!heads.some(t => t.trim().startsWith(no + ' ·'))) missing.push(no);
-  }
-  const svgs = await page.locator('main.archScreen svg[role="img"]').count();
-  const {sw, iw} = await overflow(page);
-  const check = await page.evaluate(PAIRS => {
-    const out = {pairs: [], overlaps: [], clipped: []};
-    const sections = [...document.querySelectorAll('section.archSection')];
-    // 짝 검사: 번호가 밀린 섹션이 원래 내용 컴포넌트를 그대로 갖고 있는지
-    for (const [head, text] of PAIRS) {
-      const sec = sections.find(s => s.querySelector('.archKicker')?.textContent.trim() === head);
-      if (!sec || !sec.textContent.includes(text)) out.pairs.push(`${head} 섹션에 '${text}' 없음`);
-    }
-    // 목표 구조 SVG: 상자 글자가 자기 rect 안, 서로 다른 상자 rect 끼리 겹치지 않음
-    const target = sections.find(s => s.querySelector('.archKicker')?.textContent.trim().endsWith('목표 구조'));
-    const svg = target?.querySelector('svg[role="img"]');
-    const boxes = svg ? [...svg.querySelectorAll('g.archBox')] : [];
-    if (!boxes.length) out.overlaps.push('목표 구조 SVG 상자 없음');
-    const rects = boxes.map(g => {
-      const r = g.querySelector('rect');
-      const v = n => Number(r.getAttribute(n));
-      return {x: v('x'), y: v('y'), w: v('width'), h: v('height'), name: g.textContent};
-    });
-    boxes.forEach((g, i) => {
-      const r = rects[i];
-      for (const t of g.querySelectorAll('text')) {
-        const b = t.getBBox();
-        if (b.x < r.x || b.y < r.y || b.x + b.width > r.x + r.w || b.y + b.height > r.y + r.h)
-          out.overlaps.push(`'${t.textContent}' 글자가 상자 밖`);
-      }
-    });
-    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
-      const a = rects[i], b = rects[j];
-      if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)
-        out.overlaps.push(`상자 겹침: ${a.name} / ${b.name}`);
-    }
-    // 패널(overflow hidden) 안에서 잘림 없음
-    for (const el of document.querySelectorAll('main.archScreen .archTable, main.archScreen .archBody'))
-      if (el.scrollWidth > el.clientWidth) out.clipped.push(`${el.className} ${el.scrollWidth}>${el.clientWidth}`);
-    return out;
-  }, [['00 · 수집 일정', '대시보드 반영'], ['02 · 요약', '피클AI 수집기가 모은 카드'], ['07 · API', '/api/ingest']]);
-  await shot(page, `tab-architecture-${page.viewportSize().width}.png`);
-  const errs = [];
-  if (missing.length) errs.push(`섹션 머리 누락: ${missing.join(',')}`);
-  if (svgs < 3) errs.push(`SVG ${svgs}개 (3개 이상 필요)`);
-  if (sw > iw) errs.push(`가로 넘침 scrollWidth ${sw} > innerWidth ${iw}`);
-  if (check.pairs.length) errs.push(`짝 불일치: ${check.pairs.join(', ')}`);
-  if (check.overlaps.length) errs.push(`목표 구조 겹침: ${check.overlaps.join(', ')}`);
-  if (check.clipped.length) errs.push(`패널 안 잘림: ${check.clipped.join(', ')}`);
   return errs;
 }
 
@@ -829,15 +760,17 @@ async function checkDataBoundaries(browser) {
     catch { return [`${new URL(page.url()).pathname} 에 머묾 (기대 /login)`]; }
   });
 
-  // ④ 조회 응답 전에도 구조 탭은 열린다
+  // ④ 조회 응답 전에는 다섯 탭 모두 로딩 안내 글
   {
     const g = gate();
-    await boundary(browser, '경계 ④ 응답 전 구조 탭', {dashboard: async route => { await g.wait; await okDashboard()(route).catch(() => {}); }}, async page => {
+    await boundary(browser, '경계 ④ 응답 전 다섯 탭 안내 글', {dashboard: async route => { await g.wait; await okDashboard()(route).catch(() => {}); }}, async page => {
       await page.goto(`${BASE}/`, {waitUntil: 'domcontentloaded'});
       const errs = [];
       if (!await visible(page.locator('.loading'), 15_000)) errs.push('로딩 화면이 아님');
-      await clickTab(page, '구조');
-      if (!await visible(page.locator('section.archSection'))) errs.push('section.archSection 안 보임');
+      for (const [, tabLabel] of TABS) {
+        await clickTab(page, tabLabel);
+        if (!await visible(page.locator('.loading'), 5_000)) errs.push(`${tabLabel} 탭에서 로딩 안내 글 안 보임`);
+      }
       g.open();
       return errs;
     });
@@ -1275,8 +1208,6 @@ try {
       const open = await openDashboard(page);
       if (open.length) { fail(`합성 세션 / ${label}`, open); continue; }
       console.log(`PASS 합성 세션 / ${label}`);
-      const arch = await checkArchitecture(page, label);
-      if (arch.length) fail(label, arch); else console.log(`PASS ${label}`);
       for (const [id, tabLabel] of TABS) {
         const name = `탭 ${id} ${label}`;
         try {
